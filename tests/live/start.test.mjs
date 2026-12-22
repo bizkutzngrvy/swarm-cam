@@ -70,7 +70,7 @@ test('it starts, says its version, is found by a second start, and stops cleanly
   const b = await run(t, w, ['--no-open', '--port', String(port)]).ended;
   assert.equal(b.code, 0);
   assert.equal(b.out.split(line).length, 2);
-  assert.match(b.out, new RegExp(`already running: ${url.replaceAll(/[.?]/g, '\\$&')}`));
+  assert.match(b.out, new RegExp(`already running: ${url.replaceAll(/[\\^$.*+?()[\]{}|]/g, '\\$&')}`));
   a.p.kill('SIGINT');
   await a.ended;
   if (process.platform !== 'win32') {              // Windows ends a program at once here. The keys in its window do reach it

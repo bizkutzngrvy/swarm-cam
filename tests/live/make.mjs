@@ -49,7 +49,7 @@ export function claude(w, cwd, list, { id = uuid(), entry = 'cli', at, end = '',
   if (name === undefined && said && !list.some(m => m?.bare)) name = nameFrom(said);
   if (name) list = [c.made(name, id), ...list];
   const base = { isSidechain: false, userType: 'external', entrypoint: entry, cwd, sessionId: id, version: '2.1.0' };
-  const file = path.join(w.claude, 'projects', 'folder-' + crypto.createHash('md5').update(cwd).digest('hex').slice(0, 8), id + '.jsonl');
+  const file = path.join(w.claude, 'projects', 'folder-' + crypto.createHash('sha256').update(cwd).digest('hex').slice(0, 8), id + '.jsonl');
   w.file(file, lines(list.map(x => (typeof x === 'string' || x.bare ? x.bare ?? x : { ...base, uuid: uuid(), ...x }))) + end, at);
   return { id, file };
 }

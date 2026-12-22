@@ -161,6 +161,16 @@ test('a secret in quotes goes as one unit', () => {
   assert.equal(clean('Put the "password" and "email" fields first'), 'Put the "password" and "email" fields first');
 });
 
+test('odd text never holds up the board', () => {
+  for (const part of ['/', '/.', '\\', 'pass_pass-', '--pass-', 'token_', 'a-', '"\\"', '<a ', '_a ']) {
+    const text = part.repeat(Math.ceil(3900 / part.length)), start = performance.now();
+    clean(text + '!'); title(text + 'x'); endingQuestion(text + '?'); fileName(text + ' x');
+    assert.ok(performance.now() - start < 5000, `${JSON.stringify(part)} took too long`);
+  }
+  assert.equal(fileName(SLASH_HOME + '//./'), null);
+  assert.ok(!/hunter2/.test(clean('Set my_app-db__password_main=hunter2 and --my-api-key hunter2')));
+});
+
 test('what was pasted or is code is never the question', () => {
   assert.equal(endingQuestion('The page now says:\n> Are you sure about PASTED?'), null);
   assert.equal(endingQuestion('Shall I keep this line as it is now?\n> PASTED words, yes?'), 'Shall I keep this line as it is now?');
