@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; script-src 'self' file:; style-src 'self' file:; img-src 'self' file: data:; media-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Swarm Cam | Overview</title>
+<meta name="description" content="Watch your AI builds across models. See the latest preview and find the work waiting for you, all in one browser tab.">
+<link rel="icon" href="package/bee.svg">
+<link rel="stylesheet" href="type.css">
+<link rel="stylesheet" href="package/glass.css">
+<link rel="stylesheet" href="home.css">
+<script defer src="package/previews.js"></script>
+<script defer src="home.js"></script>
+<script defer src="package/sample/feed.js"></script>
+</head>
+<body id="top">
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+<symbol id="ne" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 3v18l15-9z" fill="currentColor" stroke="none"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 4v16m8-16v16" stroke-width="4"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m4 4 16 16M4 20 20 4"/></symbol>
+<symbol id="copyIcon" viewBox="0 0 24 24"><path d="M8 8h12v13H8zM4 16V3h12"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 2v13m-6-6 6 6 6-6M4 15v5h16v-5"/></symbol>
+</svg>
+<header class="mast">
+<a class="brand" href="index.html"><img src="package/bee.svg" width="32" height="32" alt=""><img class="logotype" src="package/name.svg" alt="Swarm Cam"></a>
+<a class="goto" id="mode" href="package/studio.html?sample">Layout studio &#8599;</a>
+<nav aria-label="Main">
+<a id="switch" href="package/overview.html">My reports</a>
+
+<a class="btn" href="#setup">Add a tool</a>
+</nav>
+</header>
+<div id="detection" role="status"></div>
+<main>
+<section class="wrap studio" aria-label="Workspace">
+<div class="tools"><div><h1>Overview</h1><p id="numbers">Loading projects...</p></div>
+<div class="actions buttons">
+<div class="filters"><button id="all" aria-pressed="true">All</button><button id="urgent" aria-pressed="false">Needs me</button></div>
+<select id="platform" aria-label="Filter by platform"><option value="">All platforms</option></select>
+<select id="model" aria-label="Filter by model"><option value="">All models</option></select>
+<a class="btn outline" id="open" href="package/projects.html?sample">Threads <svg aria-hidden="true"><use href="#ne"/></svg></a>
+</div></div>
+<a class="goto phone" href="package/studio.html?sample">Customize your board &#8599;</a>
+<div id="problem" role="alert"></div>
+<div id="sources" aria-label="Project previews"></div>
+<div id="none" hidden><h2>Your first project</h2><p>Ask your AI to add a project and a preview to this folder.</p><a class="btn" href="#setup">Copy the setup request</a></div>
+<div class="report"><span id="hint" aria-live="polite">Choose a project to see its threads and previews.</span>
+<button id="motion" hidden><svg aria-hidden="true"><use href="#pause"/></svg><span>Pause previews</span></button>
+</div>
+</section>
+<section class="wrap layouts" id="layouts">
+<div class="railHead"><h2>Choose a layout</h2><a class="inline" href="package/studio.html?sample">Open layout studio &#8599;</a></div>
+<p>Start with the view you need. Name your board, change the type and choose which details stay on screen.</p>
+<div class="presets">
+<a href="package/studio.html?sample&amp;view=focus"><img alt="" src="package/sample/pictures/layout-focus.jpg" loading="lazy"><strong>Focus</strong><span>Watch one project.</span></a>
+<a href="package/studio.html?sample&amp;view=wall"><img alt="" src="package/sample/pictures/layout-wall.jpg" loading="lazy"><strong>Project wall</strong><span>Scan every build.</span></a>
+<a href="package/studio.html?sample&amp;view=compare"><img alt="" src="package/sample/pictures/layout-compare.jpg" loading="lazy"><strong>Compare</strong><span>Pick two previews.</span></a>
+<a href="package/studio.html?sample&amp;view=queue"><img alt="" src="package/sample/pictures/layout-queue.jpg" loading="lazy"><strong>Decisions</strong><span>Find what needs you.</span></a>
+<a href="package/studio.html?sample&amp;view=lanes"><img alt="" src="package/sample/pictures/layout-lanes.jpg" loading="lazy"><strong>By model</strong><span>Group threads by model or tool.</span></a>
+</div></section>
+<section class="wrap split" id="setup">
+<div><h2>Add another tool</h2>
+<p>Give the Swarm Cam folder to an AI that can work with files on your computer. Send this message, then open the link it returns.</p>
+<div id="access"><a class="inline" href="package/overview.html">Open my projects <svg aria-hidden="true"><use href="#ne"/></svg></a></div></div>
+<div class="request"><blockquote id="prompt">Set up Swarm Cam. Show me my projects across models, their previews and what needs me.</blockquote><div class="actions"><button id="copy" class="btn" hidden><svg aria-hidden="true"><use href="#copyIcon"/></svg>Copy message</button><span role="status" id="status"></span></div>
+<p>Tell your AI which projects it can use. Bookmark My reports to return to your work.</p></div>
+</section>
+<section class="wrap split about" id="about">
+<div><h2>How it works</h2>
+<p>Start Swarm Cam to find recent Claude Code and Codex sessions. Other agents can send reports to the same folder. You can also have your build system send a screenshot or test result. The board refreshes as reports arrive.</p>
+<a class="inline" href="docs/stack.md">Connect your own stack <svg aria-hidden="true"><use href="#ne"/></svg></a>
+</div>
+<div class="questions">
+<details open><summary>Which build needs me?</summary><p>In the <a href="package/projects.html?sample">sample workspace</a>, select <strong>Needs me</strong>. Eight projects narrow to two. GPT has a question about ranked play in Breakwater. Foundry Props has a blocked 3D model. Reply in the chat where the work is happening.</p></details>
+<details><summary>What do the labels mean?</summary><p>Breakwater is the game. Unreal Engine is where it runs. Under the Level lighting feature, the Spillway visibility thread shows a preview from the Gemini model in Gemini CLI. A separate thread in Codex is waiting for your decision about ranked play.</p></details>
+<details><summary>Can I use my own stack?</summary><p>Yes. Connect your build scripts or agents to a local folder. Send a preview after a test, name the branch in the thread and keep one project name across tools. Filter by platform or model, or build your own view using the same reports.</p><p><a href="docs/stack.md">See the adapter and an example report</a></p></details>
+<details><summary>Can I follow just one model?</summary><p>Choose a model from <strong>All models</strong> to see its tasks across projects. Select a task to see the latest update and any preview it includes.</p></details>
+<details><summary>What do I tell my AI?</summary><p>Try something specific once you have a preview to share.</p><blockquote>"Add my store redesign to Swarm Cam. Use this checkout preview and flag the mobile layout for my review."</blockquote><p>With automatic detection on, Swarm Cam also reads recent Claude Code and Codex sessions on this computer.</p></details>
+<details><summary>Can I show a single project on stream?</summary><p>Open the <a href="package/desk.html?sample">Stream desk</a> and choose one file. Press <strong>Review for air</strong>, check the preview, then <strong>Show on air</strong>. Capture only the separate audience window. Use <strong>Clear now</strong> to go blank.</p></details>
+<details><summary>How do I update without losing my projects?</summary><p>Export your layout and keep the original folder. Unzip into a new folder each time. Replacing your working copy hides the projects it lists. <a class="inline" href="docs/guide.md#move-to-a-new-version">Move your board safely</a></p></details>
+<details><summary>Can I build my own command center?</summary><p>Yes. Try the five layouts, pick a typeface and save your changes. Export a layout to use it with another set of projects. The file includes your board name and settings. Reports and previews stay in their own folder.</p><p><a href="docs/studio.md">See the layout options</a></p></details>
+</div></section>
+</main>
+<footer class="wrap"><a class="brand" href="index.html"><img src="package/bee.svg" width="28" height="28" alt=""><img class="logotype" src="package/name.svg" alt="Swarm Cam"></a><a href="package/overview.html">My reports</a><a href="README.md">Readme</a><a href="CONTRIBUTING.md">Contribute</a><a href="NOTICE.md">Source notes</a></footer>
+</body></html>

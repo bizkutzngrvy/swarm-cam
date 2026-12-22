@@ -1,0 +1,47 @@
+name: Suggest a change
+description: A task Swarm Cam makes hard, or cannot do yet.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Describe your work with made-up names and leave out screenshots of real projects.
+
+        Opening an issue does not commit anyone to building it. For a large change, wait for agreement here before writing code.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the situation and where you get stuck. How do you handle it today?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What should someone see when it works?
+      description: A result that another person could check, using the example board if possible.
+    validations:
+      required: true
+  - type: checkboxes
+    id: boundaries
+    attributes:
+      label: Would it change any of these?
+      description: Tick all that apply. These need a closer look, and a tick does not rule the idea out.
+      options:
+        - label: It makes a network request, or needs an account, service, or new dependency
+        - label: It reads files, chats, or folders beyond Claude Code and Codex sessions and reports a person supplies
+        - label: It changes what can appear in Stream desk or the audience window
+        - label: It changes the feed or report format, so existing reports or hooks might break
+        - label: It sends answers, approvals, or commands back to an agent
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything else you considered?
+      description: For example a saved layout in Layout studio, the build hook (docs/stack.md), or a custom build (package/START.md).
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before you submit
+      options:
+        - label: This contains no real project names, conversations, credentials, personal details, or home folder paths.
+          required: true

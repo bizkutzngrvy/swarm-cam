@@ -1,0 +1,79 @@
+name: Report a bug
+description: Something in Swarm Cam behaves differently from what the docs or the page say.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Use made-up names and the fictional example. **Do not attach real session files, report files, your board folder, or screenshots of real work.**
+
+        Found a security problem? Stop here and report it privately through `SECURITY.md` in this repository.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Live auto-detect or local server (bin/swarm-cam.mjs, live/)
+        - Launchers (Start Swarm Cam.command, Start Swarm Cam.bat)
+        - Swarm Cam board (index.html) or Overview
+        - My reports overview or threads (overview.html, projects.html)
+        - Layout studio (studio.html)
+        - Stream desk or audience window (desk.html, stream.html)
+        - Manual agent reports or build hook (package/board, tools/hook.py)
+        - Custom build (package/START.md)
+        - Contributor tools (scrub, manifest, tests, Git hooks)
+        - Documentation
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: repro
+    attributes:
+      label: Does it happen with the example board or --check?
+      description: Open index.html directly for the example board, or run the start line with --check.
+      options:
+        - "Yes"
+        - No, only with my own sessions, reports, or settings
+        - I have not tried
+        - Does not apply (documentation or contributor tools)
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: Start from running the command or opening a page. If it needs a report, write a small made-up one here as text.
+      placeholder: |
+        1. Run npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz
+        2. Click a thread in the board
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened, and what did you expect?
+      description: Copy any plain-word message shown. Remove real names and folder paths first.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Which version or copy?
+      description: Output of --version, the commit hash, or the ZIP SHA-256 digest and download date.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system, Node.js, and browser
+      description: Include versions (for example macOS 15, Node 22, Chrome 131). For contributor tools, include Python or FFmpeg version if relevant.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before you submit
+      options:
+        - label: This contains no real session logs, project names, conversations, credentials, personal details, or home folder paths.
+          required: true

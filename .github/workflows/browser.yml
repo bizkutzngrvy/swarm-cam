@@ -1,0 +1,51 @@
+# Separate from pr.yml so that editing a title or description does not restart the long suite.
+name: browser
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: browser-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  suite:
+    name: ${{ matrix.suite }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [live-board, projects, air, studio, traffic, run_checks]
+    env:
+      PLAYWRIGHT_VERSION: 1.66.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Playwright outside the source tree
+        run: |
+          mkdir -p "$RUNNER_TEMP/playwright"
+          npm install --prefix "$RUNNER_TEMP/playwright" --ignore-scripts --no-audit --no-fund "playwright@$PLAYWRIGHT_VERSION"
+          node "$RUNNER_TEMP/playwright/node_modules/playwright/cli.js" install --with-deps --only-shell chromium
+      - name: Run the suite
+        env:
+          SUITE: ${{ matrix.suite }}
+        shell: bash
+        run: |
+          node "tests/browser/$SUITE.mjs" "$RUNNER_TEMP/playwright/node_modules/playwright/index.mjs" | tee "$RUNNER_TEMP/results"
+          if [ "$SUITE" = run_checks ]; then
+            python3 -I tools/check_skips.py "$RUNNER_TEMP/results"
+          fi
+  browser-ok:
+    runs-on: ubuntu-24.04
+    needs: suite
+    if: always()
+    steps:
+      - name: All browser jobs passed
+        env:
+          RESULT: ${{ needs.suite.result }}
+        run: test "$RESULT" = success

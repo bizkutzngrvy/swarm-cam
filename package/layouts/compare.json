@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "name": "Review desk",
+  "view": "compare",
+  "accent": "gold",
+  "columns": "2",
+  "group": "model",
+  "features": true,
+  "credits": true,
+  "asks": true,
+  "face": "Handheld"
+}

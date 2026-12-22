@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; font-src data:; frame-src 'self' file:; script-src 'self' file:; style-src 'self' file:; media-src 'self' file:; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<title>Swarm Cam</title>
+<link rel="icon" href="package/bee.svg">
+<link rel="stylesheet" href="type.css">
+<link rel="stylesheet" href="package/glass.css">
+<link rel="stylesheet" href="package/swarm.css">
+<script defer src="package/reader/use-reader.js"></script>
+<script defer src="package/workspace.js"></script>
+<script defer src="package/previews.js"></script>
+<script defer src="package/swarm.js"></script>
+<script defer src="package/bee.js"></script>
+</head>
+<body>
+<div id="brand">
+<h1 id="logo" tabindex="0"><img src="package/bee.svg" alt=""><img src="package/name.svg" alt=""><span>Swarm Cam</span></h1>
+<div id="tabs" role="group" aria-label="Which threads"><button id="tab-live" aria-pressed="true">Live <i id="n-live"></i></button><button id="tab-done" aria-pressed="false">Done <i id="n-done"></i></button></div>
+<p id="news" role="status"></p><nav id="access" aria-label="Workspace">
+<button type="button" id="next-update" hidden aria-describedby="progress">Next update</button>
+<a id="overview" href="overview.html">Overview</a>
+<a id="switch" href="index.html?mine">My agents</a>
+<button type="button" id="workspace" aria-haspopup="dialog" title="More views and setup">More</button>
+</nav><b id="source">Connecting</b>
+<button id="changed" hidden></button>
+</div>
+<div id="notices"><div id="detection" role="status"></div>
+<section id="alert" aria-label="Needs you now" hidden>
+<svg class="a-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 23 21.500H1z" fill="currentColor"/><path d="M12 9v6M12 17.200v2" stroke="#1a0f08" stroke-width="2.400"/></svg>
+<div class="a-body"><span class="a-kicker">Needs you now <b id="a-more"></b></span><span class="a-what"><b id="a-name"></b> <span id="a-when"></span></span><div class="a-do"><i>To do:</i> <span id="a-todo"></span> <span id="a-options"></span><small id="answer-where" hidden>Reply in the original app</small></div></div>
+<div class="a-go"><button class="btn go" id="a-go">Go to it</button><button class="btn" id="a-seen">Seen</button></div>
+</section></div>
+<header>
+<div class="count"><strong id="total">? active agents</strong><div id="counts"><span id="leads">Not known yet</span><button data-go="asks" hidden></button><button data-go="stuck" hidden></button><button data-go="stall" hidden></button></div></div>
+<div id="systems"></div>
+</header>
+<main>
+<section aria-label="Threads">
+<div class="head"><span class="h-thread"><button class="runs" data-sort="project">Project</button><button data-sort="name" id="n-threads">Threads</button></span><span class="h-lead"><button data-sort="model">Model<span class="platform-label">Platform</span></button></span><span class="h-doing"><b>Doing now</b></span><span class="h-next"><b>Next</b></span><span class="h-agents"><button data-sort="agents">Agents<span class="wide">&#32;active</span></button></span><span class="h-status"><button data-sort="state">Status</button><button data-sort="tool" class="makers">Tools</button></span></div>
+<div id="board"><div id="rows" role="list" aria-label="Live threads"></div><div id="rest"></div><div id="extra"></div><div id="none" hidden><b></b><p></p><button class="btn go" id="start-empty" hidden>Set up with AI</button></div></div>
+</section>
+<aside aria-label="The thread in view" tabindex="-1">
+<span id="progress" hidden></span>
+<div class="title"><b id="p-name"></b><button id="back" class="btn" hidden>Back to the list</button><button id="follow" aria-pressed="false">Following newest</button></div>
+<div class="shot"><button id="picture" disabled></button><small id="age"></small><small id="what"></small></div>
+<div class="caption" id="caption" hidden><button id="large" class="btn go">See it large</button><button id="older" class="btn">Older</button><button id="newer" class="btn">Newer</button></div>
+<div id="detail" tabindex="0" role="region" aria-label="About this thread"></div>
+</aside>
+</main>
+<footer><div class="legend"><span class="key"><i class="sw-ask"></i>Needs you</span><span class="key"><i class="sw-stuck"></i>Stuck</span><span class="key"><i class="sw-stall"></i>Stall: 20 min, no report</span><span class="key"><i class="sw-work"></i>Working</span><span class="key"><i class="sw-rest"></i>Done</span><span class="key">? Unknown</span><span class="keysep"></span><span class="key foot-note">Each line is what an agent last reported</span></div></footer>
+<dialog id="setup" aria-labelledby="setup-name">
+<div class="setup-heading"><h2 id="setup-name">Set up Swarm Cam</h2><button id="dismiss" class="btn" autofocus>Close</button></div>
+<nav aria-label="More views">
+<a id="threads" href="package/projects.html?sample">Threads</a>
+<a id="setup-studio" href="package/studio.html?sample">Layout studio</a>
+<a id="setup-overview" href="overview.html">Overview</a>
+<a id="setup-switch" href="index.html?mine">Manual reports</a>
+<a id="stream" href="package/desk.html" target="_blank" rel="noopener">Stream desk &#8599;</a>
+</nav>
+<p id="launch">In the extracted folder, double-click <strong>Start Swarm Cam</strong> to find Claude Code and Codex sessions on this computer.</p>
+<p>For other tools, give your AI assistant access to this folder and paste this request.</p>
+<blockquote id="prompt">Set up Swarm Cam. Show me my projects across models, their previews and what needs me.</blockquote>
+<div class="copy-line"><button class="btn go" id="copy">Copy message</button><span id="copied" role="status"></span></div>
+<p>Tell your assistant which projects it can use. It can add a preview, a question or a result. Reply to questions in the original app.</p>
+<small>Keep the desk private. Capture only the audience window it opens.</small>
+</dialog>
+<dialog id="big" aria-label="Picture"><div id="big-media"></div><button class="btn" id="big-close">Close</button></dialog>
+<p id="tell" class="sr" role="status"></p>
+</body>
+</html>

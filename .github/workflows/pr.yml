@@ -1,0 +1,60 @@
+name: pr
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: pr-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  rules:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the commit scan below reads the branch history
+          persist-credentials: false
+      - name: No file over 5 MB
+        run: |
+          big=$(find . -path ./.git -prune -o -type f -size +5242880c -print)
+          if [ -n "$big" ]; then echo "Over 5 MB:"; echo "$big"; exit 1; fi
+      # Tests skip when these tools are missing, so a missing tool must fail the job.
+      - name: Install FFmpeg and record tool versions
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg
+          python3 --version
+          node --version
+          ffmpeg -version
+          ffprobe -version
+      - name: No addresses, phone numbers or home paths in the files
+        run: |
+          mkdir -p .scrub && echo '# private words stay with each contributor' > .scrub/denylist.txt
+          python3 scrub/scrub.py
+      - name: No addresses, phone numbers or home paths in the commits
+        if: github.event_name == 'pull_request'
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python3 scrub/scrub.py --history "origin/$GITHUB_BASE_REF..$HEAD_SHA"
+      - name: Check reachable history on the release branch
+        if: github.event_name != 'pull_request'
+        run: python3 scrub/scrub.py --history HEAD
+      - name: Verify executable hooks
+        run: |
+          for hook in scrub/hooks/* scrub/scrub.py; do test -x "$hook"; done
+      - name: Verify release files
+        run: python3 -I tools/release.py verify
+      - name: Tests
+        run: python3 -B -m unittest discover -s tests -v
+      - name: Build the ZIP and verify the extracted copy
+        run: |
+          python3 -I tools/release.py zip "$RUNNER_TEMP/swarmcam.zip"
+          python3 -I tools/release.py zip "$RUNNER_TEMP/second.zip"
+          cmp "$RUNNER_TEMP/swarmcam.zip" "$RUNNER_TEMP/second.zip"
+          unzip -q "$RUNNER_TEMP/swarmcam.zip" -d "$RUNNER_TEMP/extracted"
+          python3 -I "$RUNNER_TEMP/extracted/swarmcam/tools/release.py" verify

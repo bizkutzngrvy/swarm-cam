@@ -1,0 +1,27 @@
+/* Plain: warm dark brown with a soft orange.
+   A look sets colors and letters only. It never changes what is shown. */
+:root[data-look="plain"] {
+  --cc-bg: #140b07;
+  --cc-panel: #1d120b;
+  --cc-deep: #0c0705;
+  --cc-line: #4c3829;
+  --cc-text: #f3e7d3;
+  --cc-muted: #d2bfa4;
+  --cc-accent: #eda75f;
+  --cc-ask: #f3e7d3;
+  --cc-good: #b9c77e;
+  --cc-bad: #f2a08c;
+  --cc-ink: #2a1b10;
+  --cc-air: rgba(20, 11, 7, 0.78);
+  --cc-air-text: #f3e7d3;
+  --cc-chat-1: #ffd59a;
+  --cc-chat-2: #f5b38a;
+  --cc-chat-3: #9fdcff;
+  --cc-chat-4: #c8f29a;
+  --cc-chat-5: #f4b6e6;
+  --cc-chat-6: #fff4e6;
+  --cc-title-font: "Helvetica Neue", Arial, sans-serif;
+  --cc-body-font: "Helvetica Neue", Arial, sans-serif;
+  --cc-title-case: none;
+  --cc-title-spacing: 0;
+}

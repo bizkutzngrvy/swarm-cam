@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "name": "Model bench",
+  "view": "lanes",
+  "accent": "sky",
+  "columns": "4",
+  "group": "model",
+  "features": true,
+  "credits": true,
+  "asks": true,
+  "face": "Handheld"
+}

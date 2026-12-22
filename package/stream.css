@@ -1,0 +1,14 @@
+html,body,main { margin:0; height:100%; width:100%; background:transparent; overflow:hidden }
+main { color:#f6f8fc; font:400 clamp(20px,2.9vw,74px)/1.24 "Swarm Handheld",sans-serif; display:grid; place-items:center; grid-template-rows:100%; grid-template-columns:100% }
+main:not(:empty) { background:#060c14 }
+main>* { min-width:0; min-height:0; max-width:100%; max-height:100%; box-sizing:border-box }
+canvas,video { width:100%; height:100%; object-fit:contain }
+h1 { margin:0; color:#ffc072; font-size:1.7em; padding:5vw; text-align:center }
+div { white-space:pre-wrap; padding:4vw; overflow-wrap:anywhere; overflow:auto }
+div::first-line { color:#75dbc7; font-weight:700 }
+.split { grid-template-columns:2fr 1fr; grid-template-rows:100%; font-size:clamp(17px,1.55vw,42px) }
+.split div { padding:2vw }
+@media(max-aspect-ratio:5/4) {
+ .split { grid-template-columns:100%; grid-template-rows:49% 51% }
+ .split div { padding:4vw; align-self:start }
+}

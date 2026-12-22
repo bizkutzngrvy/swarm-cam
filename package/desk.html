@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; font-src data:; frame-src 'self' file:; img-src 'self' file: data: blob:; media-src blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Stream desk | Swarm Cam</title>
+<link rel="icon" href="bee.svg"><link rel="stylesheet" href="../type.css">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="desk.css">
+<script defer src="reader/use-reader.js"></script>
+<script defer src="air-copy.js"></script><script defer src="desk.js"></script>
+</head><body>
+<header><a href="../index.html"><img src="bee.svg" width="36" height="34" alt=""><img src="name.svg" width="126" alt="Swarm Cam"></a>
+<h1>Stream desk</h1><strong>Private</strong><a id="back" href="../index.html?mine">Back to board</a></header>
+<main>
+<div class="bar">
+<div><h2>Audience window</h2><p id="status" role="status">Closed. Open it before you choose what to show.</p></div>
+<button id="open">Open audience window &#8599;</button>
+<button id="pause" disabled>Take a break</button><button id="cut" disabled>Clear now</button>
+</div>
+<div class="desk">
+<section aria-labelledby="next">
+<div class="line"><h2 id="next">Next up</h2><span>Only you can see this</span></div>
+<div class="screen" id="stage"><div id="empty"><img width="70" src="bee.svg" alt=""><p>Choose a still or silent clip</p><small>Or share a project update on its own.</small></div></div>
+<div class="file"><button id="pick">Choose media</button><input type="file" id="file" accept=".jpg,.jpeg,.png,.webp,.mp4,.webm" hidden>
+<p id="filename">Local files only. Up to 64 MiB.</p><button id="remove" aria-label="Remove draft media" hidden>Remove</button></div>
+<p id="legacy" role="status" hidden></p>
+<p id="warning" role="alert"></p>
+<div class="line monitor"><h2>What viewers see</h2><b id="lamp">Off air</b></div>
+<div id="program" class="copy">Nothing released.</div>
+<div id="playing" hidden></div>
+</section>
+<section aria-labelledby="context">
+<div class="line"><h2 id="context">Project details</h2><span>Optional</span></div>
+<nav aria-label="Report source"><button id="board" aria-pressed="true">My reports</button><button id="sample" aria-pressed="false">Example</button></nav>
+<p id="origin">Reading your local board...</p>
+<label for="threads">Project and thread</label>
+<div class="row"><select id="threads" disabled></select><button id="add" disabled>Add project</button></div>
+<ul id="chosen"></ul>
+<label class="tick"><input type="checkbox" id="behind"> What is behind a change</label>
+<p id="explain">Include the feature, thread, platform, model and last order for each selected project.</p>
+<div id="detail" hidden>
+<label for="answer">Answer a question</label><p id="question"></p>
+<textarea id="answer" maxlength="160" rows="2" placeholder="Draft an answer for viewers"></textarea>
+<label for="order">New order</label>
+<textarea id="order" maxlength="160" rows="2" placeholder="Describe the next change"></textarea>
+<p>These words are for viewers. Nothing goes to an agent.</p>
+</div>
+<div class="action"><p>Read every line before you release it. Later changes stay here.</p>
+<button id="review" class="main" disabled>Review for air</button></div>
+</section>
+</div>
+<footer>Capture only the audience window. Keep this desk open while you share. <a href="../docs/guide.md#stream-one-preview">Streaming guide</a></footer>
+</main>
+<dialog aria-labelledby="read"><div class="line"><h2 id="read">Read before release</h2><button id="stop" hidden>Clear now</button><button id="cancel">Cancel</button></div>
+<p>Viewers will see exactly this. Check the whole clip for private details.</p>
+<div id="proof"></div><div class="copy" id="words"></div>
+<div class="action"><p>Replaces the current view.</p>
+<button id="release" class="main" disabled>Show on air</button></div></dialog>
+</body></html>

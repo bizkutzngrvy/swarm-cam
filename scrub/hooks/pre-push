@@ -1,0 +1,20 @@
+#!/usr/bin/env python3
+"""Blocks the push if it targets main (main moves only by merging a pull request) or if any commit being
+pushed carries private data in its lines, author or message."""
+import subprocess
+import sys
+
+ZERO = set('0')
+status = 0
+for line in sys.stdin:
+    parts = line.split()
+    if len(parts) != 4 or set(parts[1]) == ZERO:
+        continue  # deleting a remote branch pushes no commits
+    local, remote = parts[1], parts[3]
+    if parts[2] == 'refs/heads/main' and set(remote) != ZERO:  # the first push that creates main is allowed
+        print('pre-push: main moves only by merging a pull request; push a branch and open one (CONTRIBUTING.md)')
+        status = 1
+    rng = local if set(remote) == ZERO else f'{remote}..{local}'
+    r = subprocess.run([sys.executable, 'scrub/scrub.py', '--history', rng])
+    status = status or r.returncode
+sys.exit(status)

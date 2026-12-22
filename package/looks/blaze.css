@@ -1,0 +1,28 @@
+/* Blaze: orange and yellow on black. The default look.
+   A look sets colors and letters only. It never changes what is shown. */
+:root,
+:root[data-look="blaze"] {
+  --cc-bg: #0b0906;
+  --cc-panel: #17120c;
+  --cc-deep: #050403;
+  --cc-line: #4a3316;
+  --cc-text: #fff4dc;
+  --cc-muted: #e6cfa3;
+  --cc-accent: #ff9f1a;
+  --cc-ask: #ffe600;
+  --cc-good: #9dff3a;
+  --cc-bad: #ff4d4d;
+  --cc-ink: #120c05;
+  --cc-air: rgba(11, 9, 6, 0.74);
+  --cc-air-text: #fff4dc;
+  --cc-chat-1: #ffd84a;
+  --cc-chat-2: #ffb15c;
+  --cc-chat-3: #7fe8ff;
+  --cc-chat-4: #b6ff6b;
+  --cc-chat-5: #ffa3e0;
+  --cc-chat-6: #ffffff;
+  --cc-title-font: Impact, "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  --cc-body-font: "Helvetica Neue", Arial, sans-serif;
+  --cc-title-case: uppercase;
+  --cc-title-spacing: 0.025em;
+}

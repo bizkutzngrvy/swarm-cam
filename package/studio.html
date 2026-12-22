@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; font-src data:; frame-src 'self' file:; script-src 'self' file:; style-src 'self' file:; media-src 'self' file:; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<title>Layout studio | Swarm Cam</title>
+<link rel="icon" href="bee.svg">
+<link rel="stylesheet" href="../type.css">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="studio.css">
+<script defer src="reader/use-reader.js"></script>
+<script defer src="workspace.js"></script>
+<script defer src="previews.js"></script>
+<script defer src="studio.js"></script>
+</head>
+<body>
+<header>
+<a class="brand" id="home" href="../index.html"><img src="bee.svg" width="29" height="29" alt=""><img id="logotype" src="name.svg" alt="Swarm Cam"></a>
+<span class="crumb">Layout studio</span>
+<nav aria-label="Report source"><a href="?sample" id="sample">Example</a><a id="mine" href="studio.html">My reports</a></nav>
+<button class="primary" id="expand">Open board <span aria-hidden="true">&#8599;</span></button>
+</header>
+<div id="detection" role="status"></div>
+<main>
+<section id="canvas" aria-label="Command center">
+<div class="bar"><h1 id="boardName">Command center</h1><span id="count"></span><select hidden id="group" aria-label="Group threads"><option value="model">By model</option><option value="tool">By platform</option></select><button id="motion">Pause previews</button></div>
+<p id="problem" role="alert"></p>
+<div id="scene"><p>Loading reports...</p></div>
+</section>
+<section class="carousel" aria-roledescription="carousel" aria-label="Layout options">
+<div class="bar"><h2 id="current">Focus</h2><span id="caption"></span><div class="step"><span id="position" aria-live="polite"></span><button id="prev" aria-label="Previous layout">&#8592;</button><button id="next" aria-label="Next layout">&#8594;</button></div></div>
+<div id="rail" aria-label="Choose a layout"></div>
+</section>
+<aside id="controls">
+<div class="bar"><h2>Customize</h2><button id="reset">Reset</button></div>
+<label for="name">Board name</label><input id="name" maxlength="48" value="Command center" autocomplete="off">
+<div class="pairs">
+<label>Accent<select id="accent"><option value="lime">Lime</option><option value="sky">Sky</option><option value="gold">Amber</option><option value="paper">White</option></select></label>
+<label>Wall columns<select id="columns"><option>2</option><option>3</option><option>4</option></select></label>
+</div>
+<label class="type-choice">Typeface<select id="face"><option value="Handheld">Handheld</option><option value="Signal">Swarm Signal</option><option value="Circuit">Swarm Circuit</option><option value="Panel">Swarm Panel</option><option value="Index">Swarm Index</option></select></label>
+<fieldset><legend>Show on board</legend>
+<label><input type="checkbox" id="credits">Platform and model</label>
+<label><input type="checkbox" id="features">Feature and thread</label>
+<label><input type="checkbox" id="asks">Pending decisions</label>
+</fieldset>
+<div class="actions">
+<button class="primary" id="save">Save layout</button>
+<p id="message" role="status">Saved layouts stay in this browser.</p>
+<div class="pairs"><button id="export">Export layout</button><button id="load">Import layout</button></div>
+<input type="file" id="file" hidden accept=".json,application/json">
+<p>Exports include the board name and display settings only.</p>
+</div>
+</aside>
+</main>
+<footer><a id="all" href="projects.html">Inspect threads &#8599;</a><a href="../index.html#setup">Set up with AI</a><a href="../docs/studio.md">Layout guide</a></footer>
+</body></html>

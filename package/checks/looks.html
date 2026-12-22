@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Looks check</title>
+<style>
+  body { margin: 0; padding: 16px; background: #fff; color: #111; font: 15px/1.4 Arial, sans-serif; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  section { border: 2px solid #111; margin: 0 0 16px; padding: 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .sw { width: 104px; padding: 6px; font-size: 12px; border: 1px solid #0003; overflow-wrap: anywhere; }
+  .fail { color: #b00020; font-weight: bold; }
+  .pass { color: #0a7a2f; }
+  ul { margin: 6px 0 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<h1>Looks check</h1>
+<p>Every look from <code>looks/looks.js</code>, its colors, and whether text stays readable (at least 4.5 to 1). Fix any FAIL.</p>
+<div id="out"></div>
+<script src="looks-check.js"></script>
+</body>
+</html>

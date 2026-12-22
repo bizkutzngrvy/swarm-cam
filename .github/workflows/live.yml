@@ -1,0 +1,53 @@
+# The part that finds sessions and serves the board, on the three systems people use.
+name: live
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: live-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  engine:
+    name: ${{ matrix.os }}, Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+        node: [20, 24]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Tests, with the npm that comes with this Node
+        run: node --test tests/live/*.test.mjs
+      - name: Say what is here, with no sessions on the computer
+        run: node bin/swarm-cam.mjs --check
+      # npm 12 does not run on every Node 20, so this runs once per system on the newer one.
+      - name: The packed file again, with npm 12
+        if: matrix.node == 24
+        run: |
+          npm install --prefix "$RUNNER_TEMP/npm12" --ignore-scripts --no-audit --no-fund npm@12.2.3
+          SWARM_NPM="$RUNNER_TEMP/npm12/node_modules/npm" node --test tests/live/pack.test.mjs
+  live-ok:
+    runs-on: ubuntu-24.04
+    needs: engine
+    if: always()
+    steps:
+      - name: All engine jobs passed
+        env:
+          RESULT: ${{ needs.engine.result }}
+        run: test "$RESULT" = success

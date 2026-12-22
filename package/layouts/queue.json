@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "name": "Decision inbox",
+  "view": "queue",
+  "accent": "paper",
+  "columns": "3",
+  "group": "model",
+  "features": true,
+  "credits": true,
+  "asks": true,
+  "face": "Handheld"
+}

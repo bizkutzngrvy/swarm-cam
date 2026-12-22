@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "name": "Night shift",
+  "view": "focus",
+  "accent": "lime",
+  "columns": "4",
+  "group": "model",
+  "features": true,
+  "credits": true,
+  "asks": true,
+  "face": "Handheld"
+}

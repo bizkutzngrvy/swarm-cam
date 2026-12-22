@@ -1,0 +1,27 @@
+/* Grape: purple and pink on deep violet.
+   A look sets colors and letters only. It never changes what is shown. */
+:root[data-look="grape"] {
+  --cc-bg: #0d0a17;
+  --cc-panel: #171127;
+  --cc-deep: #07050d;
+  --cc-line: #3a2c66;
+  --cc-text: #f5f0ff;
+  --cc-muted: #c8bde8;
+  --cc-accent: #a970ff;
+  --cc-ask: #ff5ec4;
+  --cc-good: #00f5d4;
+  --cc-bad: #ff4d6d;
+  --cc-ink: #120b22;
+  --cc-air: rgba(13, 10, 23, 0.74);
+  --cc-air-text: #f5f0ff;
+  --cc-chat-1: #ffa3e0;
+  --cc-chat-2: #d6b8ff;
+  --cc-chat-3: #8fe3ff;
+  --cc-chat-4: #ffe066;
+  --cc-chat-5: #b6ffb0;
+  --cc-chat-6: #ffffff;
+  --cc-title-font: Impact, "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  --cc-body-font: "Helvetica Neue", Arial, sans-serif;
+  --cc-title-case: uppercase;
+  --cc-title-spacing: 0.025em;
+}

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 410" width="1040" height="820">
+<title>Swarm Cam bee</title>
+<g stroke="#110f1b" stroke-linejoin="round" stroke-linecap="round">
+<path d="M186 197L94 59 112 14 189 21 263 123 265 191Z" fill="#fff7e2" stroke-width="17"/>
+<path d="M133 40L178 48 238 149 225 170Z" stroke="none" fill="#8edfe9"/>
+<path d="M212 184L66 83 16 90 36 158 145 215 221 224Z" fill="#fff9ea" stroke-width="17"/>
+<path d="M41 117L67 124 175 184 135 187 47 149Z" fill="#77c6d4" stroke="none"/>
+<path d="M112 99L187 139 141 121ZM163 28L181 30 198 62Z" stroke="none" fill="#fff"/>
+<path d="M81 380L131 303 162 355Z" fill="#110f1b" stroke-width="14"/>
+<path d="M102 339Q105 213 234 176L323 225 316 285Q223 395 102 339Z" fill="#ffb21e" stroke-width="21"/>
+<path d="M117 326Q212 348 274 252L301 279Q213 372 117 326Z" fill="#f16a17" stroke="none"/>
+<path d="M144 228Q129 307 206 358L242 344Q175 309 186 206ZM209 186Q190 266 269 325L305 297Q242 256 255 178Z" fill="#110f1b" stroke="none"/>
+<path d="M122 303L130 275M182 239L191 226" stroke="#ffe679" stroke-width="7"/>
+<path d="M326 134Q314 77 275 66M369 128Q381 62 431 40" fill="none" stroke-width="15"/>
+<path d="M266 48L290 56 290 76 263 83 250 65ZM417 34L460 15 453 49 422 55Z" fill="#110f1b" stroke-width="9"/>
+<path d="M228 201Q235 135 305 112L396 93 459 115 488 169 470 251 419 303 321 314 253 271Z" fill="#ffaf19" stroke-width="21"/>
+<path d="M253 168L306 126 392 104 429 115 342 128Z" stroke="none" fill="#ffeb86"/>
+<path d="M283 240L366 269 445 252 409 291 330 301Z" stroke="none" fill="#ee6518"/>
+<path d="M281 190L459 131 494 151 483 215 437 258 345 274 299 248Z" fill="#121320" stroke-width="14"/>
+<path d="M307 201L450 151 474 158 384 177Z" fill="#48546a" stroke="none"/>
+<path d="M343 197L382 210 353 243" fill="none" stroke="#fff8de" stroke-width="16" stroke-linejoin="miter" stroke-linecap="square"/>
+<path d="M401 231L441 220" stroke="#b5ff53" stroke-width="15" stroke-linecap="square"/>
+<path d="M267 222L283 245M261 234L278 255M395 275L382 289M410 272L398 285" stroke-width="5"/>
+</g></svg>

@@ -1,0 +1,372 @@
+'use strict';
+(() => {
+  const $ = id => document.getElementById(id);
+  const dialog = document.querySelector('dialog');
+  const selected = new Map();
+  const allowed = /^pictures\/[A-Za-z0-9_-]{1,72}\.(jpg|jpeg|png|webp|mp4|webm)$/i;
+  let threads = [], sample = false, reader, issue = false;
+  let audience, key, port, pulse, id = 0, last = 0, unlocked;
+  let media = null, pending = null, live = null, loading = 0, previous;
+  let paused = false, busy = false, drawing = false;
+  const warn = text => { $('warning').textContent = text; };
+
+  function buttons() {
+    $('open').hidden = !!port;
+    $('open').disabled = !!key;
+    $('review').disabled = !port || busy || !(media || selected.size ||
+      ($('behind').checked && ($('answer').value || $('order').value)));
+    $('cut').disabled = !port || (!live && !paused);
+    $('pause').disabled = !port || paused;
+    $('lamp').toggleAttribute('data-on', !!live);
+    $('lamp').textContent = !port ? 'Off air' : busy ? 'Updating' : paused ? 'Break' : live ? 'On air' : 'Blank';
+  }
+  function cancel() {
+    pending = null;
+    dialog.close();
+    $('proof').replaceChildren();
+    $('words').replaceChildren();
+    $('release').disabled = true;
+  }
+  function changed() {
+    cancel();
+    buttons();
+  }
+  function discard(item) {
+    if (!item || media === item || live?.media === item) return;
+    if (item.movie) item.node.pause();
+    item.node.onerror = null;
+    item.node.remove();
+    item.node.removeAttribute('src');
+    URL.revokeObjectURL(item.url);
+  }
+  function resetProgram() {
+    const old = live;
+    live = null;
+    drawing = busy = paused = false;
+    discard(old?.media);
+    $('program').textContent = 'Nothing released.';
+    cancel();
+  }
+  function stop(note) {
+    clearInterval(pulse);
+    port?.postMessage({kind:'end'});
+    port?.close();
+    port = key = null;
+    unlocked?.();
+    unlocked = null;
+    resetProgram();
+    $('status').textContent = note;
+    buttons();
+  }
+  function cut(hold = false) {
+    resetProgram();
+    paused = hold;
+    if (port) {
+      busy = true;
+      port.postMessage({kind:hold ? 'pause' : 'clear', id:++id});
+    }
+    if (hold) $('program').textContent = 'Back in a moment';
+    buttons();
+  }
+
+  // The only media transfer is a new bitmap. Neither a File nor a URL crosses.
+  function pixels(item) {
+    const c = item.canvas;
+    c.getContext('2d').drawImage(item.node, 0, 0, c.width, c.height);
+    const monitor = $('program').querySelector('canvas');
+    monitor?.getContext('2d').drawImage(c, 0, 0, monitor.width, monitor.height);
+    return c.transferToImageBitmap();
+  }
+  function animate(item, version) {
+    item.node.requestVideoFrameCallback(() => {
+      if (!port || id !== version || !live) return;
+      if (!drawing) {
+        try {
+          const image = pixels(item);
+          port.postMessage({kind:'frame', id, image}, [image]);
+          drawing = true;
+        } catch { cut(); warn('Video stopped. Check the file and review it again.'); return; }
+      }
+      animate(item, version);
+    });
+  }
+  function receive({data}) {
+    if (data === 'gone') return stop('Audience window closed. Open a new one to continue.');
+    if (data === 'failed') {
+      cut();
+      warn('This browser could not display the preview. Try a still.');
+      return;
+    }
+    if (data === 'here') last = Date.now();
+    if (data?.painted === id) drawing = false;
+    if (data?.seen === id) {
+      busy = false;
+      $('status').textContent = paused ? 'On break. Review again to resume.' :
+        live ? 'Showing the last release. Changes here stay private.' : 'Connected. The audience window is empty.';
+      buttons();
+    }
+  }
+  window.addEventListener('message', event => {
+    if (!key || event.source !== audience || event.data?.ready !== key || event.ports.length !== 1) return;
+    key = null;
+    port = event.ports[0];
+    port.onmessage = receive;
+    last = Date.now();
+    port.postMessage({kind:'beat'});
+    cut();
+  });
+  function openWindow() {
+    if (port || key) return;
+    if (audience && !audience.closed) audience.close();
+    key = Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2,'0')).join('');
+    audience = window.open('stream.html#' + key, '_blank');
+    if (!audience) return stop('Allow a pop-up for the audience window, then try again.');
+    buttons();
+    $('status').textContent = 'Opening a blank audience window...';
+    last = Date.now();
+    pulse = setInterval(() => {
+      if (audience.closed || Date.now() - last > 6000) return stop('Disconnected. Open the audience window again.');
+      port?.postMessage({kind:'beat'});
+    }, 1500);
+  }
+  $('open').onclick = () => {
+    if (port || key) return;
+    if (!navigator.locks) return openWindow();
+    navigator.locks.request('swarm-cam-desk', {ifAvailable:true}, lock => {
+      if (!lock) {
+        $('status').textContent = 'Another desk is open. Close its audience window first.';
+        return;
+      }
+      return new Promise(resolve => { unlocked = resolve; openWindow(); });
+    }).catch(() => { if (!key && !port) openWindow(); });
+  };
+  window.addEventListener('pagehide', () => stop('Desk closed. Review again to resume.'));
+  $('cut').onclick = () => cut();
+  $('pause').onclick = () => cut(true);
+
+  // The private reader can refresh the draft. It cannot send anything to viewers.
+  function redraw() {
+    $('chosen').replaceChildren();
+    for (const t of selected.values()) {
+      const row = document.createElement('li');
+      const remove = document.createElement('button');
+      remove.textContent = 'Remove';
+      remove.setAttribute('aria-label', 'Remove ' + t.project + ' from draft');
+      remove.onclick = () => { selected.delete(t.id); redraw(); };
+      row.append(t.project + ' / ' + (t.title || 'Untitled thread'), remove);
+      $('chosen').append(row);
+    }
+    const current = selected.values().next().value;
+    $('question').textContent = current?.question?.text || 'Only your answer will appear.';
+    $('add').disabled = selected.size >= 4 || !threads.length || selected.has($('threads').value);
+    buttons();
+  }
+  function readBoard(useSample) {
+    changed();
+    reader?.stop();
+    sample = useSample;
+    selected.clear();
+    threads = [];
+    $('answer').value = $('order').value = '';
+    $('threads').replaceChildren();
+    $('threads').disabled = true;
+    $('board').setAttribute('aria-pressed', String(!sample));
+    $('sample').setAttribute('aria-pressed', String(sample));
+    $('origin').textContent = 'Reading reports...';
+    redraw();
+    reader = CCReader.start({source:sample ? 'sample' : 'board', refresh:2,
+      onproblem:notes => { issue = notes.length > 0; },
+      onfeed:feed => {
+        $('origin').textContent = issue || feed.off ? 'Check your reports. Some details may be out of date.' :
+          sample ? 'Fictional projects. Viewers see an Example label.' :
+          feed.threads.length ? 'Local reports. You decide when to update viewers.' : 'No reports yet. You can still share media.';
+        if (JSON.stringify(threads) === JSON.stringify(feed.threads)) return;
+        threads = feed.threads;
+        const lastId = $('threads').value;
+        $('threads').replaceChildren(...threads.map(t => new Option(t.project + ' / ' + (t.title || 'Untitled thread'), t.id)));
+        if (threads.some(t => t.id === lastId)) $('threads').value = lastId;
+        $('threads').disabled = !threads.length;
+        for (const [key, old] of selected) {
+          const next = threads.find(t => t.id === key && t.project === old.project);
+          if (next) selected.set(key, next);
+          else selected.delete(key);
+        }
+        redraw();
+      }
+    });
+  }
+  $('add').onclick = () => {
+    const thread = threads.find(t => t.id === $('threads').value);
+    if (!thread || selected.size >= 4) return;
+    selected.set(thread.id, thread);
+    changed();
+    redraw();
+  };
+  $('threads').onchange = redraw;
+  $('sample').onclick = () => { if (!sample) readBoard(true); };
+  $('board').onclick = () => { if (sample) readBoard(false); };
+  $('behind').onchange = () => { $('detail').hidden = !$('behind').checked; changed(); };
+  $('answer').oninput = $('order').oninput = changed;
+  // Only the operator can make a release. A report refresh may redraw the
+  // draft but never switches the contents of an already open reading sheet.
+
+  function removeMedia() {
+    ++loading;
+    const old = media;
+    media = null;
+    if (old && old === live?.media) {
+      // A new draft must not pause the private decoder driving an existing release.
+      $('playing').append(old.node);
+      if (old.movie) old.node.play().catch(() => { if (live?.media === old) cut(); });
+    }
+    discard(old);
+    $('empty').hidden = false;
+    $('legacy').hidden = !previous;
+    $('remove').hidden = true;
+    $('filename').textContent = 'Local files only. Up to 64 MiB.';
+    $('file').value = '';
+    changed();
+  }
+  $('remove').onclick = removeMedia;
+  $('pick').onclick = () => $('file').click();
+  $('file').onchange = async () => {
+    const file = $('file').files[0];
+    if (!file) return;
+    removeMedia();
+    warn('');
+    const token = loading;
+    if (!/\.(jpe?g|png|webp|mp4|webm)$/i.test(file.name) || file.size > 64 * 1024 * 1024)
+      return warn('Choose a JPG, PNG, WebP, MP4 or WebM file up to 64 MiB.');
+    const movie = /\.(mp4|webm)$/i.test(file.name);
+    const node = document.createElement(movie ? 'video' : 'img');
+    let url;
+    try {
+      const bytes = await file.arrayBuffer();
+      if (token !== loading) return;
+      url = URL.createObjectURL(new Blob([bytes], {type:file.type}));
+      if (movie) {
+        node.loop = node.autoplay = node.playsInline = node.muted = true;
+        node.disablePictureInPicture = true;
+      }
+      else node.alt = 'Private preview';
+      await new Promise((resolve, reject) => {
+        node[movie ? 'onloadeddata' : 'onload'] = resolve;
+        node.onerror = reject;
+        node.src = url;
+      });
+      if (token !== loading) { URL.revokeObjectURL(url); return; }
+      const width = node.videoWidth || node.naturalWidth;
+      const height = node.videoHeight || node.naturalHeight;
+      const zoom = Math.min(1,1920/width,1080/height);
+      const canvas = new OffscreenCanvas(Math.max(1,Math.round(width*zoom)), Math.max(1,Math.round(height*zoom)));
+      const item = {node, movie, url, canvas};
+      node.onerror = () => {
+        if (live?.media === item) cut();
+        if (media === item) removeMedia();
+        warn('Cannot read that media. Check the file before trying again.');
+      };
+      media = item;
+      $('filename').textContent = file.name;
+      $('legacy').hidden = true;
+      $('stage').append(node);
+      $('empty').hidden = true;
+      $('remove').hidden = false;
+      changed();
+    } catch {
+      if (url) URL.revokeObjectURL(url);
+      if (token === loading) warn('Cannot read that media. Try a different file or browser.');
+    }
+  };
+
+  // The reading sheet and the release use exactly the same immutable string.
+  $('review').onclick = event => {
+    if (!event.isTrusted || !port || busy) return;
+    warn('');
+    try {
+      const words = AirCopy.compose({sample, selected:[...selected.values()], behind:$('behind').checked,
+        answer:$('answer').value, order:$('order').value});
+      if (!words && !media) return;
+      pending = Object.freeze({words, media});
+      $('words').textContent = words;
+      if (media) {
+        const preview = media.node.cloneNode();
+        if (media.movie) preview.controls = preview.muted = preview.playsInline = preview.loop = preview.autoplay = true;
+        $('proof').replaceChildren(preview);
+      }
+      $('stop').hidden = !live && !paused;
+      $('release').disabled = false;
+      dialog.showModal();
+      $('cancel').focus();
+    } catch (e) { warn(e.message); }
+  };
+  $('stop').onclick = () => cut();
+  $('cancel').onclick = cancel;
+  dialog.oncancel = cancel;
+  $('release').onclick = event => {
+    if (!event.isTrusted || !port || !pending || !dialog.open || busy) return;
+    const snapshot = pending;
+    resetProgram();
+    live = snapshot;
+    busy = true;
+    const {words, media:item} = snapshot;
+    $('program').textContent = words;
+    if (item) {
+      const thumb = document.createElement('canvas');
+      thumb.width = 160;
+      thumb.height = Math.max(1, Math.min(160, Math.round(thumb.width * item.canvas.height / item.canvas.width)));
+      $('program').prepend(thumb);
+    }
+    try {
+      const image = item ? pixels(item) : null;
+      port.postMessage({kind:'show', id:++id, words, movie:!!item?.movie, image}, image ? [image] : []);
+      if (item?.movie) {
+        drawing = true;
+        animate(item, id);
+      }
+    } catch { cut(); warn('Preview unavailable. Try a different browser or file.'); }
+    buttons();
+  };
+
+  // A legacy selection is a private hint, never a release. Withdraw on a change.
+  function selection(file) {
+    const next = file === '' ? '' : typeof file === 'string' && allowed.test(file) ? file : null;
+    if (previous === next) return;
+    if (previous !== undefined) {
+      if (port) cut();
+      removeMedia();
+    }
+    previous = next;
+    $('legacy').hidden = next === '';
+    $('legacy').textContent = next ? 'Saved selection: ' + next.slice(9) +
+      '. It stays private. Choose the file, review it and press Show on air to release it.' : 'Saved selection is unavailable. Check it privately or choose media here.';
+  }
+  function watch() {
+    const frame = document.createElement('iframe');
+    frame.hidden = true;
+    if (location.protocol !== 'file:') frame.setAttribute('sandbox','allow-scripts');
+    const timer = setTimeout(() => finish(null), 1800);
+    function finish(file) {
+      clearTimeout(timer);
+      window.removeEventListener('message', read);
+      frame.remove();
+      selection(file);
+      setTimeout(watch, 800);
+    }
+    function read(event) {
+      if (event.source !== frame.contentWindow) return;
+      if (event.data !== 'ready') return finish(event.data?.file);
+      try { if (frame.contentDocument) return finish(null); } catch { /* isolated */ }
+      frame.contentWindow.postMessage('read','*');
+    }
+    window.addEventListener('message', read);
+    frame.src = 'stream-reader.html?t=' + Date.now();
+    document.body.append(frame);
+  }
+  buttons();
+  watch();
+  const params = new URLSearchParams(location.search);
+  if (params.has('live')) $('back').href = '../index.html?live';
+  if (params.has('sample')) $('back').href = '../index.html';
+  document.querySelector('header a').href = $('back').href;
+  readBoard(params.has('sample'));
+})();

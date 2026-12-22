@@ -1,0 +1,27 @@
+/* Slime: neon green on black.
+   A look sets colors and letters only. It never changes what is shown. */
+:root[data-look="slime"] {
+  --cc-bg: #060906;
+  --cc-panel: #0d140c;
+  --cc-deep: #020402;
+  --cc-line: #24451d;
+  --cc-text: #f2fff0;
+  --cc-muted: #b9d9b2;
+  --cc-accent: #53fc18;
+  --cc-ask: #ffe600;
+  --cc-good: #53fc18;
+  --cc-bad: #ff3d6e;
+  --cc-ink: #061006;
+  --cc-air: rgba(6, 9, 6, 0.74);
+  --cc-air-text: #f2fff0;
+  --cc-chat-1: #b6ff6b;
+  --cc-chat-2: #7dffc8;
+  --cc-chat-3: #ffe14d;
+  --cc-chat-4: #8fd9ff;
+  --cc-chat-5: #ffb3e6;
+  --cc-chat-6: #eaffd9;
+  --cc-title-font: Impact, "Arial Black", "Helvetica Neue", Arial, sans-serif;
+  --cc-body-font: "Helvetica Neue", Arial, sans-serif;
+  --cc-title-case: uppercase;
+  --cc-title-spacing: 0.025em;
+}

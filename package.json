@@ -1,0 +1,44 @@
+{
+  "name": "swarm-cam",
+  "version": "0.1.0",
+  "description": "See what your AI agents are making. One local screen for Claude Code and Codex.",
+  "license": "MIT",
+  "homepage": "https://github.com/bizkutzngrvy/swarm-cam#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bizkutzngrvy/swarm-cam.git"
+  },
+  "bugs": "https://github.com/bizkutzngrvy/swarm-cam/issues",
+  "bin": {
+    "swarm-cam": "bin/swarm-cam.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node bin/swarm-cam.mjs",
+    "test": "node --test tests/live/*.test.mjs"
+  },
+  "files": [
+    "bin",
+    "live",
+    "/*.html",
+    "/*.css",
+    "/*.js",
+    "/*.svg",
+    "brand",
+    "docs/*.md",
+    "package",
+    "!package/board/*",
+    "package/board/agents.js",
+    "package/board/pictures/README.md",
+    "!package/pictures/*",
+    "package/pictures/README.md",
+    "!package/sample/pictures/projects.png",
+    "!package/sample/pictures/traffic.jpg",
+    "!**/.DS_Store",
+    "LICENSE",
+    "NOTICE.md"
+  ],
+  "keywords": ["claude-code", "codex", "ai-agents", "dashboard", "local"]
+}

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; font-src data:; frame-src 'self' file:; script-src 'self' file:; style-src 'self' file:; media-src 'self' file:; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
+<title>Threads | Swarm Cam</title>
+<link rel="icon" href="bee.svg">
+<link rel="stylesheet" href="../type.css">
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="projects.css">
+<script defer src="reader/use-reader.js"></script>
+<script defer src="workspace.js"></script>
+<script defer src="previews.js"></script>
+<script defer src="projects.js"></script>
+</head>
+<body>
+<header><a class="brand" href="../index.html"><img width="30" height="30" src="bee.svg" alt=""><img class="logotype" src="name.svg" alt="Swarm Cam"></a><span id="mode"></span>
+<nav><a id="studio" href="studio.html">Layout studio</a><a href="projects.html" id="switch">My reports</a><a href="desk.html" target="_blank" rel="noopener">Stream desk &#8599;</a></nav></header>
+<div id="detection" role="status"></div>
+<main>
+<div class="tools">
+<h1>Threads</h1><div class="tabs"><button id="all">All</button><button id="needs">Needs me</button></div>
+<label><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span class="sr">Search projects, features, stacks and threads</span><input type="search" id="search" placeholder="Search projects or features"></label>
+<select id="platforms" aria-label="Filter by platform"><option value="">All platforms</option></select>
+<select id="models" aria-label="Filter by model"><option value="">All models</option></select>
+<button class="primary" id="next" hidden>Next update &#8594;</button>
+</div>
+<p id="error" role="alert"></p>
+<div class="columns">
+<section id="library"><div class="title"><h2 id="count">Projects</h2><span id="total"></span></div>
+<div class="strip"><button id="prevProject" aria-label="Previous project">&#8249;</button><div id="list"></div><button id="nextProject" aria-label="Next project">&#8250;</button></div></section>
+<div id="zero"><h2>Reading reports...</h2></div>
+<section id="stage" hidden><div class="title"><div><h2 id="project"></h2><small id="stack"></small></div><button id="play" hidden>Pause</button></div>
+<div class="image" id="image"></div><div id="gallery" aria-label="Project previews" role="group"></div>
+<div id="question" aria-live="polite"></div>
+</section>
+<section id="work" hidden><div class="title"><h2 id="threads">Threads</h2><span id="sources"></span></div>
+<div id="tasks"></div></section>
+</div>
+<footer><span id="summary" role="status"></span><a href="../index.html#setup">Set up with AI</a><a class="stream" href="desk.html" target="_blank" rel="noopener">Stream desk &#8599;</a></footer>
+</main>
+</body></html>

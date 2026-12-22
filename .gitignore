@@ -1,0 +1,16 @@
+.scrub
+__pycache__/
+.DS_Store
+node_modules/
+*.local.*
+# Local state belongs in an extracted working copy. Existing templates stay tracked.
+/package/board/*
+!/package/board/agents.js
+!/package/board/pictures/
+/package/board/pictures/*
+!/package/board/pictures/README.md
+/package/pictures/*
+!/package/pictures/README.md
+.env*
+tools/render/work/
+tools/render/out/

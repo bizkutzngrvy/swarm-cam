@@ -1,0 +1,9 @@
+#!/bin/sh
+# Blocks the commit if its message carries private data or its first line breaks the format in CONTRIBUTING.md.
+# The message is copied into the ignored .scrub/ folder first: in a git worktree the message file sits outside
+# the checkout, and the scrub refuses any path outside the repo.
+m=.scrub/commit-msg.txt
+cp "$1" "$m" && python3 scrub/scrub.py "$m" && python3 rules/commit_format.py "$m"
+s=$?
+rm -f "$m"
+exit $s

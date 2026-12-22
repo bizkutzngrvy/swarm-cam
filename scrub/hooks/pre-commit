@@ -1,0 +1,3 @@
+#!/bin/sh
+# Blocks the commit if a staged file (as it will be committed) or the commit identity carries private data.
+python3 scrub/scrub.py --staged && python3 scrub/scrub.py --identity

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>See-through test</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+  #stage > img { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+  #stage > iframe { position: absolute; border: 0; background: transparent; }
+  #note { position: fixed; right: 8px; bottom: 8px; font: 13px/1.3 Arial, sans-serif; color: #fff; background: #000a; padding: 4px 8px; }
+</style>
+</head>
+<body>
+<!-- A test stage like a streaming program: an invented game picture, with overlay.html on top where a chat box would sit.
+     Address options: ?look=blaze  ?x=24&y=420&w=480&h=620 (overlay place and size on a 1920 x 1080 canvas)  ?live=1 (use the live board, not the sample). -->
+<div id="stage"><img src="game-backdrop.svg" alt="Invented game picture"><iframe id="air" title="Overlay"></iframe></div>
+<div id="note">Test stage. The game picture is invented.</div>
+<script src="see-through.js"></script>
+</body>
+</html>

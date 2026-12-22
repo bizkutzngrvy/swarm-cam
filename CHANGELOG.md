@@ -1,0 +1,27 @@
+# Changelog
+
+## 0.1.0 (2026-12-22)
+
+First public release of Swarm Cam.
+
+### Live board and auto-detect
+
+- Start in one step with `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz` on Node 20 or newer with zero dependencies, or double-click `Start Swarm Cam.command` (Mac) or `Start Swarm Cam.bat` (Windows).
+- Automatically discovers local Claude Code and Codex sessions from the last 24 hours (newest 60) on Mac, Windows, and Linux, refreshing every three seconds.
+- Finds recent project images and short clips automatically and serves them through per-run random handles.
+- Surfaces pending questions and stuck threads in the **Needs you** bar at the top, with plain-word status notes when a tool has no recent sessions or changes format.
+- Shows sub-agents as helpers under their lead thread and groups Codex sessions under the ChatGPT tile on the main board.
+- Includes `--check`, `--no-open`, `--port N`, `--version`, and `--help` options.
+
+### Views, customization, and streaming
+
+- Unified bee and glass look with the bundled Handheld typeface across every page.
+- **Example mode**: open `index.html` directly with nothing installed to explore eight fictional builds across games, film, 3D, music, web, and automation.
+- **Layout studio**: switch between Focus, Project wall, Compare, Decisions, and By model, pick a typeface and accent, save locally, or export layout JSON.
+- **Stream desk**: private review desk and separate blank audience window. Live board data never appears on air until you review every word and preview and press **Show on air**.
+- **Manual reporting and build hook**: any other AI tool can report via `package/skills/report-to-the-board/SKILL.md`, and local build scripts can report via `tools/hook.py`, standing beside live threads.
+
+### Privacy and licensing
+
+- Read-only local server bound to `127.0.0.1` with Host validation, `GET`/`HEAD` only, no outbound requests, no accounts, and no telemetry.
+- Code, documentation, sample artwork, fonts, and other original assets are licensed under the [MIT License](LICENSE). See [NOTICE.md](NOTICE.md) for Swarm Cam brand mark terms and sample sources.

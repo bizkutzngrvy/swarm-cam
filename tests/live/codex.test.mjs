@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import test from 'node:test';
+import { MIN, SLASH_HOME, WIN_HOME, codex, uuid, world, x } from './make.mjs';
+
+const n = Date.now();
+const one = async (t, list, o) => {
+  const w = world(t), s = codex(w, w.project('kite'), list, o), feed = await w.read();
+  return { w, s, feed, t: feed.threads[0] };
+};
+const begin = [x.start(n - 9 * MIN), x.model(n - 9 * MIN), x.user(n - 9 * MIN, '# AGENTS.md instructions\nnotes'), x.user(n - 9 * MIN, 'Make a kite game')];
+
+test('working, with a friendly model and a bare file name', async t => {
+  const patch = '*** Begin Patch\n*** Update File: ' + SLASH_HOME + '/k/wind.js\n@@\n-SECRET-LINE\n';
+  const r = await one(t, [...begin, x.call(n - MIN, 'apply_patch', { input: patch })]);
+  assert.deepEqual([r.t.state, r.t.title, r.t.project, r.t.tool, r.t.model, r.t.doing, r.t.since_min], ['working', 'Make a kite game', 'kite', 'Codex', 'GPT-5.1 Codex Max', 'Editing wind.js', 8]);
+  assert.ok(!JSON.stringify(r.feed).includes('SECRET-LINE'));
+  assert.equal((await one(t, [...begin, x.call(n - MIN, 'exec_command', { cmd: 'COMMAND-TEXT' })])).t.doing, 'Running a command');
+});
+
+test('done, asks at the end, and unknown', async t => {
+  assert.equal((await one(t, [...begin, x.end(n - MIN, 'The kite flies.')])).t.state, 'done');
+  const q = (await one(t, [...begin, x.end(n - MIN, 'It flies. Should the wind get stronger later on?')])).t;
+  assert.deepEqual([q.state, q.question.text], ['asks', 'Should the wind get stronger later on?']);
+  assert.equal((await one(t, [x.start(n - 60 * MIN), x.user(n - 60 * MIN, 'Make a kite'), x.call(n - 40 * MIN, 'shell', {})])).t.state, 'unknown');
+  assert.equal((await one(t, [...begin, x.abort(n - MIN, 'interrupted')])).t.state, 'done');
+});
+
+test('asks: an open question from a tool', async t => {
+  const ask = x.call(n - 5 * MIN, 'request_user_input', { questions: [{ id: 'a', question: 'Day or night?', options: [{ label: 'Day', description: '' }, { label: 'Night', description: '' }] }] }, 'q');
+  const r = (await one(t, [...begin, ask])).t;
+  assert.deepEqual(r.question, { text: 'Day or night?', options: ['Day', 'Night'], since_min: 0 });
+  assert.equal((await one(t, [...begin, ask, x.output(n - MIN, 'q')])).t.state, 'working');
+  const side = x.call(n - 5 * MIN, 'request_user_input_async', { questions: [{ title: 'Day or night?', options: ['Day', 'Night'] }] }, 's');
+  const open = [...begin, side, x.output(n - 5 * MIN, 's', '{"accepted":true}'), x.end(n - 4 * MIN, 'I asked you something.')];
+  assert.equal((await one(t, open)).t.state, 'asks');
+  assert.equal((await one(t, [...open, x.start(n - 2 * MIN), x.user(n - 2 * MIN, 'Night')])).t.state, 'working');
+});
+
+test('stuck: an error, a limit', async t => {
+  const r = (await one(t, [...begin, x.end(n - MIN, null, { message: 'x', codex_error_info: 'usage_limit_exceeded' })])).t;
+  assert.deepEqual([r.state, r.doing], ['stuck', 'Stopped by a usage limit']);
+  assert.equal((await one(t, [...begin, x.row('event_msg', n - MIN, { type: 'error', message: 'stream lost' }), x.end(n - MIN, null)])).t.state, 'stuck');
+  assert.equal((await one(t, [...begin, x.abort(n - MIN, 'budget_limited')])).t.state, 'stuck');
+});
+
+test('the name from the list of threads wins', async t => {
+  const w = world(t), s = codex(w, w.project('kite'), [...begin, x.end(n - MIN, 'Ok.')]);
+  w.file(path.join(w.codex, 'session_index.jsonl'), [{ id: s.id, thread_name: 'Old name' }, { id: s.id, thread_name: 'Kite over the sea' }].map(l => JSON.stringify(l)).join('\n') + '\n{"id":"' + s.id);
+  assert.equal((await w.read()).threads[0].title, 'Kite over the sea');
+});
+
+test('sub-agents become helpers of the thread at the top', async t => {
+  const w = world(t), dir = w.project('kite'), top = codex(w, dir, [...begin, x.call(n - 5 * MIN, 'spawn_agent', { message: 'PROMPT-TEXT' })]);
+  const spawn = (parent, agent_path) => ({ thread_source: 'subagent', parent_thread_id: parent, agent_path, source: { subagent: { thread_spawn: { parent_thread_id: parent, depth: 1, agent_path } } } });
+  const kid = codex(w, dir, [x.start(n - 5 * MIN), x.model(n - 5 * MIN), x.call(n - MIN, 'shell', {})], { meta: spawn(top.id, '/root/wind_check') });
+  codex(w, dir, [x.start(n - 5 * MIN), x.end(n - 2 * MIN, 'Is it fine?')], { meta: spawn(kid.id, '/root/wind_check/sails') });
+  codex(w, dir, [x.start(n - 5 * MIN), x.end(n - 2 * MIN, 'Alone.')], { meta: spawn(uuid(), '/root/lost') });
+  const feed = await w.read();
+  assert.equal(feed.threads.length, 1);
+  assert.deepEqual(feed.threads[0].helpers.map(h => [h.job, h.state]).sort(), [['sails', 'done'], ['wind check', 'working']]);
+  assert.equal(feed.sources[1].found, 1);
+});
+
+test('errands of programs are left out', async t => {
+  const w = world(t), dir = w.project('kite');
+  codex(w, dir, [x.start(n - MIN), x.user(n - MIN, 'Generate a concise title for this thread'), x.end(n - MIN, 'Kite')], { meta: { source: 'exec' } });
+  codex(w, dir, [x.start(n - MIN), x.user(n - MIN, 'Review this change'), x.end(n - MIN, 'Fine')], { meta: { thread_source: 'subagent', source: { subagent: 'review' } } });
+  const feed = await w.read();
+  assert.equal(feed.threads.length, 0);
+  assert.equal(feed.sources[1].state, 'none');
+  assert.equal(feed.sources[1].note, 'No Codex sessions in the last 24 hours. 1 session started by other agents left out. 1 small background session left out');
+});
+
+test('bad lines, a half line, odd payloads, Windows folders', async t => {
+  const w = world(t);
+  codex(w, WIN_HOME + '\\kites\\Red Kite', ['{oops', '{"type":"event_msg"}', '{"type":"event_msg","payload":7}', '{"type":"response_item","payload":{"type":"message","role":"user","content":"x"}}', '{"type":"event_msg","payload":{"type":"item_completed","item":null}}',
+    ...begin, x.item(n - MIN, { type: 'FileChange', changes: { [WIN_HOME + '\\kites\\Red Kite\\sky.js']: { type: 'update' } } })], { end: '{"timestamp":"' });
+  const r = (await w.read()).threads[0];
+  assert.deepEqual([r.project, r.state, r.doing], ['Red Kite', 'working', 'Editing sky.js']);
+});
