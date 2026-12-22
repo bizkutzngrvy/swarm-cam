@@ -26,7 +26,7 @@ Node setup or Mac/Windows warnings? See the [first-time guide](docs/start.md), o
 
 ## What you will see
 
-One browser tab with your last 24 hours of builds: latest picture, who is working, and what needs you. The pictures here are the built-in example. Gemini, Grok, and the Next column appear only when a tool writes its own reports.
+One browser tab with your last 24 hours of builds: latest picture, who is working, and what needs you. The pictures here are the built-in example. Gemini, Grok, and the list of next steps appear only when a tool writes its own reports.
 
 ![Swarm Cam full board showing active agents, a Needs you prompt, and the newest project preview](media/hero.png)
 

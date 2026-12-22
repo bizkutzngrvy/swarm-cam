@@ -209,7 +209,7 @@
       onfeed:feed => {
         $('origin').textContent = issue || feed.off ? 'Check your reports. Some details may be out of date.' :
           sample ? 'Fictional projects. Viewers see an Example label.' :
-          'Found sessions stay private. Only manual reports can be added here.';
+          'To show a picture, use Choose media. This list is only for manual reports. Sessions Swarm Cam found stay private.';
         if (JSON.stringify(threads) === JSON.stringify(feed.threads)) return;
         threads = feed.threads;
         const lastId = $('threads').value;

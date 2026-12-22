@@ -31,7 +31,7 @@ Open **My reports** (or stay in live mode, where manual reports appear beside li
 
 Open `index.html` (or choose **Example** from the header) to explore eight fictional builds offline without connecting an AI.
 
-- **Breakwater** is a game built in **Unreal Engine**. Its **Level lighting** feature has a **Spillway visibility** thread (`Gemini CLI` / `Gemini`), while the dawn or dusk question comes from `Codex` / `GPT` in a separate thread.
+- **Breakwater** is a game built in **Unreal Engine**. Its **Level lighting** feature has a **Spillway visibility** thread (`Gemini CLI` / `Gemini`), while the dawn or dusk question comes from `ChatGPT` / `GPT` in a separate thread.
 - **Ops Hive** is a Python automation. Search for **bug reports** in **Threads** to see its triage and dashboard threads together.
 - Combine **Gemini CLI**, **Gemini**, and **Needs me** to isolate **Foundry Props** (stuck on overlapping UV seams).
 - Choose **Next update** three times from the start to see **The Lantern Keepers** (an AI film series) ask for a narrator voice choice.
@@ -59,7 +59,7 @@ Live mode reads your Claude Code and Codex sessions directly, so upgrading `npx`
 | Fictional example | Start Swarm Cam with `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz` for live mode, or choose **My reports** for manual reports. |
 | Missing manual report | Ask your AI to confirm it saved and registered the report in `package/board/agents.js` inside the folder you opened. |
 | No matches | Choose **All**. A model filter hides threads whose model is unknown. |
-| Stale or unknown time | Check the original tool. In manual mode, **Stale** means the report is at least five minutes old. |
+| Stale or unknown time | Check the original tool. **Stale** means there has been no update for at least five minutes. An agent waiting for your answer goes stale too. |
 | Last good report | Ask the writer to repair the file named in the warning. The last good update stays visible until then. |
 | Preview unavailable | Ask the writer to check the local copy, or use a still image if a clip will not play. |
 | Reader stopped | Unzip the whole archive and use a current browser with local file isolation enabled. |

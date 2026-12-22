@@ -169,12 +169,12 @@ npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases
 
 ## Use it on stream safely
 
-Live agent data never goes to the audience window by itself. Keep the main Swarm Cam tab and **Stream desk** on your private monitor.
+Live agent data never goes to the audience window by itself. Keep the main Swarm Cam tab and **Stream desk** on your private monitor. Use Chrome, Edge, or another Chromium browser for this part.
 
 1. On the board, choose **More**, then **Stream desk**.
 2. Click **Open audience window** (allow the pop-up if your browser asks). **You should see:** a completely blank window.
 3. In OBS or your streaming software, add a window capture for **only** that audience window. Crop out the browser address bar and tabs, and never capture your whole desktop.
-4. Back in the private **Stream desk**, click **Choose media** and pick a picture or silent clip file from your computer.
+4. Back in the private **Stream desk**, click **Choose media** and pick a picture or silent clip file from your computer. The **Project details** side is optional, and its list stays empty unless you use manual reports.
 5. Click **Review for air**. Read every single word and watch the full clip from start to finish. Make sure no private text, file name, or key appears inside the picture itself.
 6. Click **Show on air**. **You should see:** that exact approved preview appear in the audience window.
 7. Click **Clear now** anytime to go blank immediately, or **Take a break** to show "Back in a moment". Closing Stream desk also clears the audience window. Before going live, practice clicking **Clear now** and hiding the source in OBS.
@@ -185,7 +185,7 @@ More streaming tips and limits are in [Working with projects](guide.md#stream-on
 
 Swarm Cam finds **Claude Code** and **Codex** by itself. For any other tool (Gemini CLI, Grok, Cursor, Windsurf, or another agent):
 
-1. Download and unzip Swarm Cam, then start it by double-clicking the launcher in that folder. Stop any other Swarm Cam first: a copy started with the one-line command does not read this folder.
+1. [Download Swarm Cam](https://github.com/bizkutzngrvy/swarm-cam/archive/refs/heads/main.zip) and unzip it, then start it by double-clicking the launcher in that folder. Stop any other Swarm Cam first: a copy started with the one-line command does not read this folder.
 2. Give that AI tool access to your Swarm Cam folder.
 3. Paste this sentence (replacing the names in brackets):
 
