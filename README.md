@@ -1,6 +1,6 @@
 <h1><img src="media/logo.svg" alt="Swarm Cam" width="320"></h1>
 
-**See what your agents are making.**
+**See what your Claude Code and Codex agents are making.**
 
 ![Swarm Cam in motion: a wall of project pictures, one question waiting, and one picture opened large](media/hero.webp)
 
