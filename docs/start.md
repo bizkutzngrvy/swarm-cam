@@ -32,7 +32,7 @@ Pick whichever way feels easiest.
 1. Open Claude Code, Codex, or any assistant that can run commands on your computer.
 2. Paste this sentence (it works even if Node is not installed yet):
 
-> Check if I have Node 20 or newer (help me install it from nodejs.org if not), then start Swarm Cam in the background with `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz` and give me the link.
+> Check if I have Node 20 or newer (help me install it from nodejs.org if not), then start Swarm Cam in the background with `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz` and give me the link.
 
 3. **You should see:** your AI check Node, start Swarm Cam in the background, and hand you the local link to open in your browser.
 
@@ -42,7 +42,7 @@ Pick whichever way feels easiest.
 2. Paste this line and press Enter. The long line is normal, and so is a line starting with `npm warn`:
 
 ```sh
-npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz
+npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz
 ```
 
 3. **You should see:** a short message saying Swarm Cam is running on your computer, and your browser opening automatically to the Swarm Cam board.
@@ -137,7 +137,7 @@ Swarm Cam installs no background service, no startup item, and no account.
 4. Still empty? Run this in your terminal:
 
 ```sh
-npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz --check
+npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz --check
 ```
 
 5. **You should see:** a plain-word report showing where Swarm Cam looked and how many sessions it found, with no session text. Older sessions from more than 24 hours ago are not shown.
@@ -164,7 +164,7 @@ A port is just the local address number your browser uses to talk to Swarm Cam o
 3. If you want to pick a number yourself (for example so a bookmark stays the same), add `--port 4848` after the start line:
 
 ```sh
-npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz --port 4848
+npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz --port 4848
 ```
 
 ## Use it on stream safely

@@ -11,13 +11,13 @@ I run many AI builds at once and wanted to see the work itself, not logs.
 **Ask your AI.** Copy this into Claude Code or Codex:
 
 ```text
-Check if I have Node 20 or newer, and help me install it from nodejs.org if not. Then start Swarm Cam in the background with this line and give me the link: npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz
+Check if I have Node 20 or newer, and help me install it from nodejs.org if not. Then start Swarm Cam in the background with this line and give me the link: npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz
 ```
 
 **Or paste one line** into Terminal (Mac, Linux) or Command Prompt (Windows, not PowerShell). It needs [Node 20 or newer](https://nodejs.org), a free download. The long line is normal.
 
 ```sh
-npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz
+npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz
 ```
 
 **Or double-click.** Choose **Code > Download ZIP**, unzip it, and open `Start Swarm Cam.command` (Mac) or `Start Swarm Cam.bat` (Windows). This also needs Node.

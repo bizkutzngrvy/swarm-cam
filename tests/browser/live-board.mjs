@@ -10,7 +10,7 @@ const picture = 'live/pictures/0123456789abcdef.jpg';
 const row = {id:'x',project:'Birdhouse',tool:'Codex',title:'Landing',state:'working',
   seen_at:new Date().toISOString(), makes:[{src:picture,kind:'picture'}]};
 const source = (tool,found) => ({tool,found,state:found?'ok':'none',note:found?'':'Looked in '+(tool==='Codex'?'.codex/sessions':'.claude/projects')+'.'});
-const feed = (threads=[],claude=0,codex=0) => ({live:true,at:new Date().toISOString(),version:'0.1.0',threads,
+const feed = (threads=[],claude=0,codex=0) => ({live:true,at:new Date().toISOString(),version:'0.1.1',threads,
   sources:[source('Claude Code',claude),source('Codex',codex)]});
 let missing = false;
 let run = 1, manualTitle = 'Manual', manualAsk = false;

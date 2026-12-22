@@ -2,7 +2,7 @@
 
 Swarm Cam displays projects made of one or more threads. Each thread has a stable ID so several agents can work on the same project without overwriting each other.
 
-In version 0.1.0, Swarm Cam supports two local data paths side by side:
+In version 0.1.1, Swarm Cam supports two local data paths side by side:
 
 1. **Live auto-detect** (`bin/swarm-cam.mjs` and `live/`): reads local Claude Code and Codex session files read-only and serves a local feed.
 2. **Manual reports** (`package/board/`): local report files written by any other AI tool or [build hook](stack.md), read through an isolated frame.
@@ -21,12 +21,12 @@ In version 0.1.0, Swarm Cam supports two local data paths side by side:
 
 ## Live auto-detect server
 
-Running `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz` (or a launcher script) starts `bin/swarm-cam.mjs` on Node 20 or newer with zero external dependencies.
+Running `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz` (or a launcher script) starts `bin/swarm-cam.mjs` on Node 20 or newer with zero external dependencies.
 
 - **Binding and security:** Binds strictly to `127.0.0.1` on port `4747` (or the next free port if taken). Validates the `Host` header and rejects cross-origin requests to prevent DNS rebinding. Accepts `GET` and `HEAD` only. Makes no outbound network requests and collects no telemetry.
 - **Feed endpoint:** `GET /live/feed.json` returns:
   - `live`: `true`
-  - `version`: `"0.1.0"`
+  - `version`: `"0.1.1"`
   - `at`: current UTC ISO timestamp
   - `sources`: array of `{ tool, state, found, shown, note }` where `state` is `ok`, `none`, or `error` and `note` is a plain-word explanation. Each tool reader fails independently without taking down the board.
   - `threads`: array matching the fields in [package/CONTRACT.md](../package/CONTRACT.md) (`id`, `project`, `project_type`, `stack`, `feature`, `title`, `tool`, `model`, `state`, `said`, `doing`, `seen_at`, `since_min`, `helpers`, `question`, `makes`, `areas`, `next`). Unknown values are `null`. `said` is always `null` in live mode.

@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes apply to version **0.1.0** on the `main` branch. Please reproduce an issue against the latest copy before reporting it.
+Security fixes apply to version **0.1.1** on the `main` branch. Please reproduce an issue against the latest copy before reporting it.
 
 ## What Swarm Cam reads
 

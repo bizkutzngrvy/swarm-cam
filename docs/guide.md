@@ -2,7 +2,7 @@
 
 New to Swarm Cam? Start with the [first-time guide](start.md).
 
-When you start Swarm Cam with `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz` (or double-click a launcher), your browser opens in live mode and automatically finds active Claude Code and Codex sessions from the last 24 hours. Manual reports in `package/board` appear right beside those live threads.
+When you start Swarm Cam with `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz` (or double-click a launcher), your browser opens in live mode and automatically finds active Claude Code and Codex sessions from the last 24 hours. Manual reports in `package/board` appear right beside those live threads.
 
 If you open `index.html` directly from an unzipped folder with nothing running, Swarm Cam opens the eight example projects. Choose **My reports** to view manual reports only. Keep a separate, trusted folder outside version control for manual reports. Anyone with access to a shared or synced folder may see your reports and previews.
 
@@ -55,8 +55,8 @@ Live mode reads your Claude Code and Codex sessions directly, so upgrading `npx`
 
 | What you see | What to check |
 | --- | --- |
-| Empty live board | Run `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz --check` to see what was found. Auto-detect shows Claude Code and Codex sessions from the last 24 hours. |
-| Fictional example | Start Swarm Cam with `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz` for live mode, or choose **My reports** for manual reports. |
+| Empty live board | Run `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz --check` to see what was found. Auto-detect shows Claude Code and Codex sessions from the last 24 hours. |
+| Fictional example | Start Swarm Cam with `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz` for live mode, or choose **My reports** for manual reports. |
 | Missing manual report | Ask your AI to confirm it saved and registered the report in `package/board/agents.js` inside the folder you opened. |
 | No matches | Choose **All**. A model filter hides threads whose model is unknown. |
 | Stale or unknown time | Check the original tool. **Stale** means there has been no update for at least five minutes. An agent waiting for your answer goes stale too. |
