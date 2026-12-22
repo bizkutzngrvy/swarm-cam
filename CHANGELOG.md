@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-12-22)
 
 - A very long run of slashes, or a long chain of words like `pass_pass-`, no longer holds up the board.
 

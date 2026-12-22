@@ -1,6 +1,6 @@
 {
   "name": "swarm-cam",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "See what your AI agents are making. One local screen for Claude Code and Codex.",
   "license": "MIT",
   "homepage": "https://github.com/bizkutzngrvy/swarm-cam#readme",

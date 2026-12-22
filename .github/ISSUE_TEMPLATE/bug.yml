@@ -44,7 +44,7 @@ body:
       label: Steps
       description: Start from running the command or opening a page. If it needs a report, write a small made-up one here as text.
       placeholder: |
-        1. Run npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz
+        1. Run npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz
         2. Click a thread in the board
         3. ...
     validations:
