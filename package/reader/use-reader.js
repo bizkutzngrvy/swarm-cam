@@ -116,7 +116,7 @@
   function start(o) {
     var source = o.source === 'sample' ? 'sample' : 'board';
     var refresh = Math.max(1, Math.min(60, Math.round(num(o.refresh) || 3)));
-    var frame, failures = 0;
+    var frame, failures = 0, read = false, told = false;
     var local = source === 'board' && location.protocol === 'http:' && ['127.0.0.1','localhost'].includes(location.hostname);
     var good = new Map(), stopped = false, going = false, started = false, timer = null;
 
@@ -154,8 +154,13 @@
       timer = setTimeout(function () {
         if (started || stopped || frame !== next) return;
         if (!local) return off('The board reader did not start, so the board is off.');
-        problem(['Cannot read manual reports. Trying again.']);
-        connect();
+        // Nothing has been read yet, so say the board is off now. Keep trying.
+        problem([read ? 'Cannot read manual reports. Trying again.' : 'The board reader did not start, so the board is off. Trying again.']);
+        if (!read && !told && o.onfeed) {
+          told = true;
+          o.onfeed({ sample: false, loop_sec: 60, threads: [], events: [], off: true });
+        }
+        if (!stopped) connect();
       }, 5000);
       document.body.appendChild(next);
     }
@@ -169,6 +174,7 @@
         if (!out) notes.push('The sample could not be read: ' + (text(m.error, 120) || 'no data'));
       } else if (source === 'board' && m.cc === 'board') {
         failures = Array.isArray(m.agents) ? 0 : failures + 1;
+        if (!failures) read = true;
         if (!Array.isArray(m.agents)) notes.push('board/agents.js: ' + (text(m.error, 120) || 'could not be read'));
         var listed = new Set(), threads = [], ids = new Set();
         (Array.isArray(m.files) ? m.files : []).slice(0, 100).forEach(function (x) {
