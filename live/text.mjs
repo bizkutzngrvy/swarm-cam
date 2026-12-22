@@ -14,19 +14,20 @@ const SECRETS = [
 const VALUE = String.raw`(?:"[^"\n]*(?:"|$)|'[^'\n]*(?:'|$)|\u201c[^\u201d\n]*(?:\u201d|$)|\x60[^\x60\n]*(?:\x60|$)|\([^)\n]*(?:\)|$)|\[hidden\]|[^\s"',;)\]}]*[^\s"',;)\]}?!.:])`;
 const LABELS = String.raw`pass(?:words?|wds?|phrases?|codes?)|pwds?|pw|pins?|secrets?|tokens?|cookies?|credentials?|(?:api|access|private)[ _-]?keys?|session[ _-]?(?:id|key)s?|dsn`;
 const WORDS = `(?:pass|${LABELS})`;                // "pass" alone is an everyday word: "the first pass is done"
-const LABEL = String.raw`\b(?:[A-Za-z0-9]+[_-])*(?:${LABELS})(?:[_-][A-Za-z0-9]+)*["'\x60]?`;
+// What stands before the label in a longer name stays on the page as it is, so the search starts at the label. That keeps it quick.
+const LABEL = String.raw`(?<![A-Za-z0-9])(?:${LABELS})(?:[_-][A-Za-z0-9]+)*["'\x60]?`;
 const QUOTED = String.raw`(?:\\"(?:[^"\\]|\\[^"]){0,300}\\"|"+(?:[^"\\]|\\.){1,300}"+|'(?:[^'\\]|\\.){1,300}'|\u201c[^\u201d]{0,300}\u201d|\x60[^\x60]{1,300}\x60)`;
 // Up to the end of the sentence or the next comma, and past a comma when a word with a digit follows.
 const PHRASE = String.raw`(?:(?![.!?]+(?:\s|$))[^\n,;])+(?:(?:[,;]\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+)(?=[^\s,;]*\d)[^\s,;?!]+)*`;
 // "password: hunter2", "API_KEY=abc", "the token is abc 123". The word stays, the value goes.
 const NAMED = [
   // In quotes, however it is said and written: it goes as one unit, with the line ends and the marks in it.
-  new RegExp(String.raw`(\b(?:[A-Za-z0-9]+[_-])*${WORDS}(?:[_-][A-Za-z0-9]+)*(?:\\?["'\x60])?\s*(?:(?:=>|:=|=|:|[-\u2013]|is|are|was|were|of|to\s+be|to\s+use)\s*){0,3}(?<=[\s=:>\u2013-]))${QUOTED}(?:\s*(?:,|/|&|and|or)\s*${QUOTED}(?!\s*:))*`, 'gis'),
+  new RegExp(String.raw`((?<![A-Za-z0-9])${WORDS}(?:[_-][A-Za-z0-9]+)*(?:\\?["'\x60])?\s*(?:(?:=>|:=|=|:|[-\u2013]|is|are|was|were|of|to\s+be|to\s+use)\s*){0,3}(?<=[\s=:>\u2013-]))${QUOTED}(?:\s*(?:,|/|&|and|or)\s*${QUOTED}(?!\s*:))*`, 'gis'),
   new RegExp(String.raw`(${LABEL}(?:\s*(?::=|=>|=|:))\s+)(?!["'\x60\u201c(\s]|\[hidden\])${PHRASE}`, 'gi'),
   new RegExp(String.raw`(${LABEL}\s+(?:is|are|was|were)(?:\s*:)?\s+)(?!\s|\[hidden\])${PHRASE}`, 'gi'),
   /(\bpass\s+(?:is|was)\s+)(?=[^\s,;]*\d)(?=[^\s,;]*[A-Za-z])[^\s,;?!]+/gi,
-  new RegExp(String.raw`(--?(?:[A-Za-z0-9]+[_-])*(?:${WORDS}|auth)(?:[_-][A-Za-z0-9]+)*(?:\s*=\s*|\s+))${VALUE}`, 'gi'),
-  new RegExp(String.raw`(\b(?:[A-Za-z0-9]+[_-])*${WORDS}(?:[_-][A-Za-z0-9]+)*["'\x60]?\s*(?:=|:)\s*)${VALUE}`, 'gi'),
+  new RegExp(String.raw`((?<=--?(?:[A-Za-z0-9]+[_-])*)(?:${WORDS}|auth)(?:[_-][A-Za-z0-9]+)*(?:\s*=\s*|\s+))${VALUE}`, 'gi'),
+  new RegExp(String.raw`((?<![A-Za-z0-9])${WORDS}(?:[_-][A-Za-z0-9]+)*["'\x60]?\s*(?:=|:)\s*)${VALUE}`, 'gi'),
   /(\b(?:password|passcode|passphrase|pin|secret|token|api[ _-]?key)\s+(?:[-\u2013]\s+)?)(?=[^\s?!,;]*\d)[^\s?!,;]+/gi,
 ];
 const IN_TAG = new RegExp(String.raw`(<([\w-]*${WORDS}[\w-]*)>)[^<]+(?=<\/\2>)`, 'gi');
@@ -161,7 +162,7 @@ const HOME = os.homedir();
 const HOME_NAME = baseName(HOME);
 /** Is this the folder that holds everything a person has? Known by its shape too, for records from another system. */
 export function isHome(path, home = HOME) {
-  const p = String(path ?? '').replace(/(?:[\\/]+\.?)+$/, '');
+  const p = String(path ?? '').replace(/(?:[\\/]\.?)+$/, '');
   return !!p && (p === home || /^(?:\/Users\/[^/]+|\/home\/[^/]+|\/root|[A-Za-z]:[\\/]Users[\\/][^\\/]+)$/i.test(p));
 }
 

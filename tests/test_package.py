@@ -325,7 +325,7 @@ class Prompts(unittest.TestCase):
             self.assertIn(line, html.read_text(encoding='utf-8'), html.name)
         policy = re.search(r'content="([^"]+)"', line).group(1)
         checks = (PKG / 'checks' / 'page-checks.js').read_text(encoding='utf-8')
-        parts = re.search(r'var POLICY = ((?:"[^"]*"\s*\+?\s*)+);', checks).group(1)
+        parts = re.search(r'var POLICY = ((?:"[^"]*"[\s+]*)+);', checks).group(1)
         self.assertEqual(''.join(re.findall(r'"([^"]*)"', parts)), policy, 'page-checks.js must test the same policy')
 
     def test_start_copies_the_reader(self):

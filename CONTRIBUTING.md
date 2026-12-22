@@ -67,3 +67,11 @@ Use only material you have permission to ship under the [MIT License](LICENSE), 
 [Update the manifest and run the checks](docs/release.md) before opening a pull request against `main`. Fill out the [pull request template](.github/pull_request_template.md) with the tested commit, evidence, and rollback notes. Keep temporary test output out of the repository.
 
 [title.yml](.github/workflows/title.yml) checks the PR title, [pr.yml](.github/workflows/pr.yml) checks privacy rules, manifest integrity, unit tests, and archive packing, and [browser.yml](.github/workflows/browser.yml) runs the browser suites in Chromium. The CI privacy scan checks emails, phone numbers, and home paths; only your local hooks check `.scrub/denylist.txt`.
+
+## What happens to your pull request
+
+1. The owner approves the automated checks before they run on code from outside.
+2. The checks run on Mac, Windows and Linux. An automatic code review and a code scan run too.
+3. The owner reads the change and decides. Nothing from outside merges by itself, and `main` accepts changes only through a pull request with every check green.
+
+Changes to the start files, the `live/` reader, Stream desk, the checks, or `.github/` get the closest look. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
