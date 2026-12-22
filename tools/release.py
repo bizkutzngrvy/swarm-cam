@@ -13,7 +13,7 @@ BLANK = {
     'package/board/agents.js':
         'f046ee73f5fb2145458058c99b544a659a6363557aa28876dd3b7f2595684c48',
     'package/board/pictures/README.md':
-        '0a18fc37d6356a98f394d28eba81c18a6b74f3a4725d3000c6ed1c0dbbae5129',
+        '69d4f3d107d54ffd945d5b924629d261e46d214436a374a83c54f6ebcd606083',
     'package/onair.js':
         '4a2f68e358515fddbf78e796e0aa34669f82fc44456483506b417c46a0954841',
     'package/pictures/README.md':

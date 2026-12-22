@@ -4,10 +4,36 @@ import fs from 'node:fs';
 export const KB = 1024, MB = 1024 * KB;
 const LINE_MAX = 4 * MB;                          // a longer line holds a picture or a dump, never a short event
 
+const { O_RDONLY, O_NOFOLLOW = 0, O_NONBLOCK = 0 } = fs.constants;
+/**
+ * The one way this program opens a file it did not bring along: a plain file, never a link, a pipe or a device, and never
+ * one longer than `max`. Returns { fd, st }. The caller closes `fd`. Throws when the file is something else.
+ */
+export function openPlain(path, max = Infinity) {
+  const no = () => Object.assign(new Error('not a plain file'), { code: 'ENOTPLAIN' });
+  const seen = fs.lstatSync(path);
+  if (!seen.isFile() || seen.size > max) throw no();
+  const fd = fs.openSync(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);   // a pipe put there in between does not hold us up
+  try {
+    const st = fs.fstatSync(fd);
+    if (!st.isFile() || st.ino !== seen.ino || st.dev !== seen.dev || st.size > max) throw no();
+    return { fd, st };
+  } catch (e) { fs.closeSync(fd); throw e; }
+}
+
+/** The text of a small file. */
+export function readSmall(path, max) {
+  const { fd, st } = openPlain(path, max);
+  try {
+    const buf = Buffer.alloc(st.size);
+    return buf.toString('utf8', 0, fs.readSync(fd, buf, 0, buf.length, 0));
+  } finally { fs.closeSync(fd); }
+}
+
 let room = Buffer.alloc(0);
 /** The piece is good until the next call: every reading shares one room, so memory stays flat. */
 export function readAt(path, from, length) {
-  const fd = fs.openSync(path, 'r');
+  const { fd } = openPlain(path);
   try {
     if (room.length < length) room = Buffer.allocUnsafeSlow(length);
     const buf = room;
@@ -76,42 +102,71 @@ export function readHead(path, size, each, { skip, step = 256 * KB, max = 4 * MB
   return { lines, good };
 }
 
-/** Follows the end of one record. `reset` and `line` belong to the reader that owns it. */
+const FAR = 8;                                    // how many times `most` is read in one go before older parts are given up
+
+/**
+ * Follows the end of one record. `reset` and `line` belong to the reader that owns it. `seen` tells whether anything of use
+ * was read. `keep` remembers what is known and gives back the way to restore it. `anew` is called when another record lies in
+ * the same place, so that nothing of the old one stays.
+ */
 export class Tail {
-  constructor(path, { line, reset, skip, enough, first = 512 * KB, most = 8 * MB }) {
-    Object.assign(this, { path, line, reset, skip, enough, first, most, at: 0, mark: null, cut: false, lines: 0, good: 0 });
+  constructor(path, { line, reset, skip, enough, seen, keep = () => () => {}, anew = () => {}, first = 512 * KB, most = 8 * MB }) {
+    Object.assign(this, { path, line, reset, skip, enough, seen, keep, anew, first, most, at: 0, mark: null, start: null, cut: false, lines: 0, good: 0 });
   }
 
   /** Reads what is new. Returns true when something was read. */
   read(st) {
     const mark = `${st.ino}:${st.size}:${st.mtimeMs}`;
     if (mark === this.mark) return false;
-    const other = this.ino !== undefined && this.ino !== st.ino;
-    if (this.mark === null || other || st.size < this.at || st.size - this.at > this.most) this.begin(st.size);
-    else this.go(st.size);
-    this.mark = mark;
-    this.ino = st.ino;
+    // A record only ever grows. Another file, a shorter one or another beginning is another record.
+    const start = Buffer.from(readAt(this.path, 0, Math.min(st.size, 256)));
+    const other = this.start !== null && (this.ino !== st.ino || st.size < this.size || !start.subarray(0, this.start.length).equals(this.start));
+    if (other) { this.mark = null; this.anew(); }
+    if (this.mark === null || st.size - this.at > this.most * FAR) {
+      const restore = this.mark === null ? null : this.keep();
+      this.begin(st.size);
+      if (!this.seen()) { restore?.(); this.forward(st.size); }     // one endless line: the last state stands
+    }
+    else this.forward(st.size);
+    Object.assign(this, { mark, start, ino: st.ino, size: st.size });
     return true;
+  }
+
+  from(at) {
+    this.reset();
+    this.lines = this.good = 0;
+    this.at = at;
+    this.cut = at > 0;
   }
 
   begin(size) {
     for (let back = this.first; ; back *= 4) {
       const span = Math.min(back, this.most, size);
-      this.reset();
-      this.lines = this.good = 0;
-      this.at = size - span;
-      this.cut = this.at > 0;
+      this.from(size - span);
       this.go(size);
-      if (span === size || span === this.most || this.enough()) return;
+      if (span === size || this.enough()) return;
+      if (span === this.most) break;
+    }
+    // Nothing but the end of one very long line: look further back for the last line that says something.
+    for (let n = 2; !this.seen() && size > this.most && n <= FAR; n++) {
+      const start = Math.max(0, size - n * this.most);
+      this.from(start);
+      this.go(size);
+      if (this.seen() || start === 0) return this.forward(size);
     }
   }
 
+  forward(size) { while (this.go(size)); }
+
+  /** One piece. Returns true when it moved on and more is left. */
   go(size) {
-    if (size <= this.at) return;
+    if (size <= this.at) return false;
     const buf = readAt(this.path, this.at, Math.min(size - this.at, this.most));
     const r = eachRecord(buf, this.line, { skip: this.skip, cut: this.cut });
     this.lines += r.lines; this.good += r.good;
     if (r.used) { this.at += r.used; this.cut = false; }
     else if (buf.length >= this.most) { this.at += buf.length; this.cut = true; }
+    else return false;
+    return this.at < size;
   }
 }

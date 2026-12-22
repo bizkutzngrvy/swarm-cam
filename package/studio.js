@@ -3,7 +3,7 @@ const el = id => document.getElementById(id);
 const options = new URLSearchParams(location.search);
 const watching = CCWorkspace.live;
 const sample = options.has('sample');
-const storage = 'swarmcam.studio.v1:' + location.pathname + (sample ? ':example' : ':local');
+const storage = 'swarmcam.studio.v1:' + location.pathname + (sample ? ':example' : watching ? ':live' : ':local');
 const views = [
   ['focus','Focus','Watch one build and switch projects without leaving the board.'],
   ['wall','Project wall','See the newest preview from every project.'],
@@ -139,7 +139,7 @@ el('file').onchange=async e=>{
 };
 function expand(value) {
   document.body.classList.toggle('expanded',value);
-  el('expand').textContent=value ? 'Edit layout' : 'Open board \u2197';
+  el('expand').textContent=value ? 'Edit layout' : 'Full screen';
   if(value) window.scrollTo(0,0);
 }
 el('expand').onclick=()=>expand(!document.body.classList.contains('expanded'));
@@ -161,8 +161,8 @@ el('motion').onclick=()=>{playing=!playing;syncMotion();};
 reduced.onchange=()=>{playing=!reduced.matches;syncMotion();};
 function frame(item,compact=false) {
   const box=node('span','frame');
-  const fallback=()=>box.replaceChildren(node('span','missing','No preview'));
-  if (!item) {fallback();return box;}
+  const fallback=node('span','missing','No preview');
+  if (!item) {box.append(fallback);return box;}
   const movie=/\.(webm|mp4)$/i.test(item.src);
   const pic=node(movie?'video':'img');
   if (movie) {
@@ -170,7 +170,7 @@ function frame(item,compact=false) {
     pic.setAttribute('aria-label',item.label||item.owner.project);
     if(compact) {pic.preload='metadata';pic.dataset.still='true';}
   } else pic.alt=item.label || item.owner.project;
-  pic.onerror=fallback;CCPreviews.load(pic,item.src);
+  CCPreviews.loadWithRetry(pic,item.src,fallback,syncMotion);
   box.append(pic);
   return box;
 }

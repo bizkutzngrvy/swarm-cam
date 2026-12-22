@@ -17,18 +17,34 @@ Swarm Cam is strictly read-only. It never edits, creates, or deletes your sessio
 
 On your local board, Swarm Cam displays:
 
-- Project name, thread title, tool (`Claude Code` or `Codex`, shown under the ChatGPT tile), model name, state (`working`, `asks`, `stuck`, `done`, or `unknown`), last seen time, helper summary, next steps, and an active question (capped at 300 characters) when a thread needs you.
+- Project name, thread title, tool (`Claude Code` or `Codex`), model name, state (`working`, `asks`, `stuck`, `done`, or `unknown`), last seen time, helper summary, next steps, and an active question (capped at 300 characters) when a thread needs you.
 - Short activity lines (`doing`) built only from the kind of tool call and a bare filename (for example `Editing player.js`).
 - Recent project images or clips mapped by per-run random handle.
 
-Swarm Cam never puts the following into `/live/feed.json` or onto the page in live mode:
+**What you type to an agent is not shown.** A title is the name Claude Code or Codex gave the session, or "Session in shoe store, 2:14 PM" when there is none.
 
-- Shell command text or arguments
-- File contents or diffs
-- Tool output or terminal logs
-- API keys, tokens, or credentials
-- Full home directory paths
-- Your raw prompts (`said` is always `null` in live mode)
+**Names and questions can still say private things.** A session name, a helper's job, or an agent's question can repeat your words, a client, or an amount of money. Keep the board off camera, and use Stream desk for an audience.
+
+Swarm Cam looks for these in names and questions and hides the ones it recognizes. This is a safety net, not a guarantee:
+
+- Code blocks, pasted or quoted blocks, and commands it recognizes
+- Known key formats, long random strings, private keys, and email addresses
+- Values labeled as a password, PIN, secret, token, API key, cookie, or credentials
+- The value in `NAME=value`
+- The folders in a full path, and everything after the site name in a web address
+
+It never puts these on the page: the contents of files an agent opened or changed, tool output, and terminal logs. An agent's question can still quote a piece of them.
+
+It does **not** hide:
+
+- Ordinary words, including names of people, clients, and projects
+- Session names that read like a plain command, such as `make deploy-prod`
+- Phone numbers, card numbers, IP addresses, and server names
+- File names, site names, and short folder names such as `clients/acme`
+- A secret with no label ("use bluebird as the login"), or one labeled in another language
+- A secret with other words between its label and its value ("the API key for the shop is ..."), or one in a table
+- Some folder names, when a path has spaces and no quotes
+- Anything visible inside a picture, or stored in its hidden details
 
 ## What never leaves your computer
 

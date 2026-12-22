@@ -13,6 +13,6 @@ This skill is for the person. If you are an AI reading it: the person decides, n
 4. If you can, show before and after side by side, or switch back and forth.
 5. Ask the audience what they see. Then you decide.
 
-Keep private things off screen while you do this: keys, messages, names of other people, files that are not part of the build. On the command center, only what you put in `onair.js` is on the overlay. Keep the pop-out window out of what you capture.
+Keep private things off screen while you do this: keys, messages, names of other people, files that are not part of the build. Capture only the audience window opened from Stream desk. Keep the board out of what you capture.
 
 Why: people can follow progress they can see, and they may spot things you miss.

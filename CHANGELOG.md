@@ -10,7 +10,7 @@ First public release of Swarm Cam.
 - Automatically discovers local Claude Code and Codex sessions from the last 24 hours (newest 60) on Mac, Windows, and Linux, refreshing every three seconds.
 - Finds recent project images and short clips automatically and serves them through per-run random handles.
 - Surfaces pending questions and stuck threads in the **Needs you** bar at the top, with plain-word status notes when a tool has no recent sessions or changes format.
-- Shows sub-agents as helpers under their lead thread and groups Codex sessions under the ChatGPT tile on the main board.
+- Shows helpers under the main agent that started them.
 - Includes `--check`, `--no-open`, `--port N`, `--version`, and `--help` options.
 
 ### Views, customization, and streaming

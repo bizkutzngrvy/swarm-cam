@@ -74,6 +74,7 @@ function showPreview(files) {
       } else item.alt = slide.label || project;
       item.onerror = () => {
         if (box.contains(item)) {
+          delete box.dataset.source;
           box.textContent = 'Preview unavailable';
           el('play').hidden = true;
         }
@@ -276,6 +277,10 @@ CCWorkspace.start({
     const key = JSON.stringify(feed.threads);
     if (key === signature) {
       const t = reports.find(t => t.id === thread);
+      // Retry only a failed preview, without replacing a healthy player.
+      if (t && el('image').dataset.source === undefined) {
+        showPreview(media(reports.filter(row => row.project === project)));
+      }
       if (t && !sample && el('question').lastChild) {
         el('question').lastChild.textContent = description(t);
       }

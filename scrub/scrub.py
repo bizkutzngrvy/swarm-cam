@@ -551,7 +551,8 @@ VIDEO_FORMAT = {'mp4': 'mov,mp4,m4a,3gp,3g2,mj2', 'webm': 'matroska,webm'}
 FORMAT_TAGS = {'mp4': {'major_brand': r'[A-Za-z0-9 ]{4}', 'minor_version': r'\d{1,10}',
                        'compatible_brands': r'(?:[A-Za-z0-9 ]{4}){0,32}'},
                'webm': {'encoder': r'Lavf'}}
-STREAM_TAGS = {'mp4': {'language': r'[a-z]{3}', 'handler_name': r'VideoHandler|SoundHandler'},
+# Older ffprobe versions print an empty maker field as four zero bytes. Any real maker name is refused.
+STREAM_TAGS = {'mp4': {'language': r'[a-z]{3}', 'handler_name': r'VideoHandler|SoundHandler', 'vendor_id': r'(?:\[0\]){4}'},
                'webm': {'language': r'[a-z]{3}', 'DURATION': DURATION}}
 TAG_NAMES = {'title', 'comment', 'artist', 'album', 'album_artist', 'composer', 'genre', 'date', 'copyright',
              'description', 'synopsis', 'encoder', 'encoded_by', 'creation_time', 'location', 'location-eng',

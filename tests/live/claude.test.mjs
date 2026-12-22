@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { MIN, SLASH_HOME, WIN_HOME, c, claude, helper, note, uuid, world } from './make.mjs';
+import { MIN, SLASH_HOME, WIN_HOME, c, claude, helper, note, png, uuid, world } from './make.mjs';
 
 const now = () => Date.now();
 const one = async (t, list, o, extra) => {
@@ -25,7 +26,7 @@ test('working: a turn is running and the file moved', async t => {
   assert.equal(r.t.model, 'Opus 4.5');
   assert.equal(r.t.said, null);
   assert.deepEqual(r.t.helpers, []);
-  assert.deepEqual(r.feed.sources[0], { tool: 'Claude Code', state: 'ok', found: 1, note: '1 session in the last 24 hours' });
+  assert.deepEqual(r.feed.sources[0], { tool: 'Claude Code', state: 'ok', found: 1, shown: 1, note: '1 session in the last 24 hours' });
 });
 
 test('a turn that has not moved for 20 minutes is not called working', async t => {
@@ -87,12 +88,24 @@ test('stuck: an error or a limit, until it goes on', async t => {
   assert.equal(on.t.state, 'working');
 });
 
-test('titles: the given name, then the made one, then the first request', async t => {
-  const n = now(), list = [c.user(n - 9 * MIN, 'Please build the thing I drew'), c.say(n - MIN, 'Done.')];
-  assert.equal((await one(t, list)).t.title, 'Please build the thing I drew');
-  assert.equal((await one(t, [...list, c.made('Bridge game')])).t.title, 'Bridge game');
-  assert.equal((await one(t, [...list, c.title('My lava game'), c.made('Bridge game')])).t.title, 'My lava game');
-  assert.equal((await one(t, [c.user(n, '<system-reminder>note</system-reminder>', { isMeta: true }), ...list])).t.title, 'Please build the thing I drew');
+const clock12 = (t, second) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second }).replace(/\s/g, ' ');
+test('titles: the given name, then the made one, then the project and the time. Never the message', async t => {
+  const n = now(), at = n - 9 * MIN, list = [c.user(at, 'TYPED words of a person, please'), c.say(n - MIN, 'Done.')], plain = `Session in bridge-game, ${clock12(at)}`;
+  const names = async (...more) => { const r = await one(t, [...list, ...more], { name: null }); assert.ok(!JSON.stringify(r.feed).includes('TYPED')); return r.t.title; };
+  assert.equal(await names(), plain);
+  assert.equal(await names(c.made('Bridge game')), 'Bridge game');
+  assert.equal(await names(c.title('My lava game'), c.made('Bridge game')), 'My lava game');
+  assert.equal(await names(c.title('git push origin TESTBRANCH'), c.made('Bridge game')), 'Bridge game');
+  assert.equal(await names(c.title('TYPED words of a person, please')), plain);
+  assert.equal(await names(c.made('TYPED words of a person\u2026')), plain);
+  assert.equal(await names(c.made('npm run ship-synthetic')), plain);
+});
+
+test('sessions without a name can be told apart', async t => {
+  const n = now(), w = world(t), dir = w.project('shoe store'), at = new Date(n - 90 * MIN).setSeconds(10, 0);
+  for (const s of [at, at + 20000, at + 20000, at + 5 * MIN]) claude(w, dir, [c.user(s, 'TYPED'), c.say(n - MIN, 'Done.')], { name: null });
+  const s = (await w.read()).threads.map(x => x.title).sort(), sec = 'numeric';
+  assert.deepEqual(s, [`Session in shoe store, ${clock12(at, sec)}`, `Session in shoe store, ${clock12(at + 20000, sec)}`, `Session in shoe store, ${clock12(at + 20000, sec)} (2)`, `Session in shoe store, ${clock12(at + 5 * MIN)}`].sort());
 });
 
 test('a half-written last line waits for its end', async t => {
@@ -115,8 +128,7 @@ test('bad JSON, odd values and unknown kinds do no harm', async t => {
   const r = await one(t, ['{"type":"user",', 'not json at all', '[]', 'null', '42', '{"type":"brand-new","x":1}', '{"type":"user"}', '{"type":"assistant","message":null}', '{"type":"assistant","message":{"content":[null,3,{"type":"tool_use"}]}}',
     c.user(n - 5 * MIN, 'Build a game'), '{"type":"custom-title","customTitle":7}', c.say(n - MIN, 'Ready.')]);
   assert.equal(r.t.state, 'done');
-  assert.equal(r.t.title, 'Build a game');
-});
+  });
 
 test('a changed format is said in words, and the other tool stays', async t => {
   const w = world(t);
@@ -237,7 +249,7 @@ test('no more than the 60 newest', async t => {
   const feed = await w.read();
   assert.equal(feed.threads.length, 60);
   assert.equal(feed.threads[0].title, 'Part 0');
-  assert.equal(feed.sources[0].found, 60);
+  assert.deepEqual(feed.sources[0], { tool: 'Claude Code', state: 'ok', found: 70, shown: 60, note: '70 sessions in the last 24 hours. 10 with older activity are not shown' });
 });
 
 test('a file that cannot be opened is said, not thrown', { skip: process.platform === 'win32' || process.getuid?.() === 0 }, async t => {
@@ -247,4 +259,182 @@ test('a file that cannot be opened is said, not thrown', { skip: process.platfor
   const feed = await w.read();
   assert.equal(feed.sources[0].state, 'error');
   assert.match(feed.sources[0].note, /could not be opened/);
+});
+
+const POSIX = { skip: process.platform === 'win32' };
+const pipe = file => { fs.mkdirSync(path.dirname(file), { recursive: true }); assert.equal(spawnSync('mkfifo', [file]).status, 0); };
+/** Runs the check in a program of its own: a reader that waits on a pipe would hold the tests as well. */
+const check = w => spawnSync(process.execPath, [path.join(import.meta.dirname ?? path.dirname(new URL(import.meta.url).pathname), '..', '..', 'bin', 'swarm-cam.mjs'), '--check'],
+  { env: { ...process.env, CLAUDE_CONFIG_DIR: w.claude, CODEX_HOME: w.codex }, timeout: 8000, encoding: 'utf8' });
+
+test('notes beside a record are not read through a link', POSIX, async t => {
+  const n = now(), w = world(t), dir = w.project('p');
+  const s = claude(w, dir, [c.user(n - 9 * MIN, 'Build a game'), c.use(n - 4 * MIN, 'Bash', { command: 'x' })]);
+  helper(w, s, [c.use(n - MIN, 'Bash', { command: 'x' })], { id: 'one' });
+  const meta = path.join(s.file.slice(0, -6), 'subagents', 'agent-one.meta.json'), session = path.join(w.claude, 'sessions', process.pid + '.json');
+  const out = w.file(path.join(w.dir, 'elsewhere.json'), JSON.stringify({ description: 'LINKED-WORDS', pid: process.pid, sessionId: s.id, status: 'waiting', statusUpdatedAt: n }));
+  fs.rmSync(meta);
+  fs.symlinkSync(out, meta);
+  fs.mkdirSync(path.dirname(session), { recursive: true });
+  fs.symlinkSync(out, session);
+  const feed = await w.read();
+  assert.ok(!JSON.stringify(feed).includes('LINKED-WORDS'));
+  assert.equal(feed.threads[0].state, 'working');
+});
+
+test('a pipe in the place of a record or a note holds nothing up', POSIX, async t => {
+  const n = now(), w = world(t), dir = w.project('p');
+  const s = claude(w, dir, [c.user(n - 9 * MIN, 'Build a game'), c.use(n - MIN, 'Bash', { command: 'x' })]);
+  helper(w, s, [c.use(n - MIN, 'Bash', { command: 'x' })], { id: 'one' });
+  const meta = path.join(s.file.slice(0, -6), 'subagents', 'agent-one.meta.json');
+  fs.rmSync(meta);
+  for (const f of [meta, path.join(w.claude, 'sessions', process.pid + '.json'), path.join(w.codex, 'session_index.jsonl'), path.join(path.dirname(s.file), uuid() + '.jsonl'), path.join(w.codex, 'sessions', '2030', '01', '02', 'rollout-x.jsonl')]) pipe(f);
+  const tree = path.join(w.work, 'tree');
+  pipe(path.join(tree, '.git'));
+  claude(w, tree, [c.user(n - 9 * MIN, 'Build a tree'), c.say(n - MIN, 'Done.')]);
+  const r = check(w);
+  assert.equal(r.signal, null);
+  assert.match(r.stdout, /Claude Code: 2 sessions in the last 24 hours/);
+});
+
+test('a note that is far too long is not read', async t => {
+  const n = now(), w = world(t), dir = w.project('p');
+  const s = claude(w, dir, [c.user(n - 9 * MIN, 'Build a game'), c.use(n - MIN, 'Bash', { command: 'x' })]);
+  helper(w, s, [c.use(n - MIN, 'Bash', { command: 'x' })], { id: 'one' });
+  const big = JSON.stringify({ description: 'LONG-WORDS' }) + ' '.repeat(16 << 20);
+  w.file(path.join(s.file.slice(0, -6), 'subagents', 'agent-one.meta.json'), big);
+  const real = fs.readFileSync, sizes = [];
+  t.mock.method(fs, 'readFileSync', (...a) => { const r = real(...a); sizes.push(r.length); return r; });
+  const feed = await w.read();
+  assert.equal(feed.threads[0].helpers[0].job, null);
+  assert.ok(Math.max(0, ...sizes) < 1 << 20);
+});
+
+test('a record that is replaced or cut short leaves nothing behind', async t => {
+  const n = now(), w = world(t), a = w.project('first-game'), b = w.project('second-game');
+  w.file(path.join(a, 'old.png'), png(), n - 20 * MIN);
+  const s = claude(w, a, [c.user(n - 30 * MIN, 'Build the first'), c.title('First name'), c.use(n - 21 * MIN, 'Bash', { command: 'render old.png' }), c.say(n - 19 * MIN, 'x'.repeat(4000))]);
+  helper(w, s, [c.use(n - 20 * MIN, 'Bash', { command: 'x' })], { id: 'one', at: n - 20 * MIN });
+  const next = (words, more = '') => [c.user(n - 3 * MIN, words), c.say(n - 2 * MIN, 'Done.' + more)].map(m => JSON.stringify({ ...m, cwd: b, sessionId: s.id, entrypoint: 'cli' })).join('\n') + '\n';
+  let clock = n;
+  const f = w.feed({ now: () => clock });
+  const look = async () => { clock += 3000; const x = (await w.read(f)).threads[0]; return [x.title.split(' in ')[0], x.project, x.makes.length]; };
+  assert.deepEqual(await look(), ['First name', 'first-game', 1]);
+  fs.writeFileSync(s.file, next('Build the second'));                         // cut short and written again
+  assert.deepEqual(await look(), ['Session', 'second-game', 0]);
+  assert.equal((await w.read(f)).threads[0].helpers.length, 0);       // the helper belonged to the first record
+  fs.writeFileSync(s.file, next('Build the third', 'y'.repeat(9000)));       // written again, and longer than before
+  assert.deepEqual(await look(), ['Session', 'second-game', 0]);
+  fs.writeFileSync(s.file + '.new', next('Build the fourth', 'z'.repeat(20000)));
+  fs.renameSync(s.file + '.new', s.file);                                     // another file in its place
+  assert.deepEqual(await look(), ['Session', 'second-game', 0]);
+});
+
+const huge = (at, mb) => JSON.stringify(c.result(at, 'big', 'A'.repeat(mb << 20))) + '\n';
+test('a very long last line does not lose the session', async t => {
+  const n = now(), w = world(t), dir = w.project('p');
+  const s = claude(w, dir, [c.user(n - 9 * MIN, 'Build a game'), c.use(n - 4 * MIN, 'Bash', { command: 'x' }, 'big')]);
+  let clock = n;
+  const f = w.feed({ now: () => clock });
+  const look = async g => { clock += 3000; const x = (await w.read(g)).threads[0]; return [x?.title, x?.state, x?.doing]; };
+  await look(f);
+  fs.appendFileSync(s.file, huge(n - MIN, 9));
+  assert.deepEqual(await look(f), ['Build a game', 'working', 'Running a command']);
+  assert.deepEqual(await look(w.feed({ now: () => clock })), ['Build a game', 'working', 'Running a command']);
+  fs.appendFileSync(s.file, huge(n - MIN, 9) + huge(n - MIN, 9) + '{"type":"file-history-snapshot","snapshot":{}}\n');
+  assert.deepEqual(await look(f), ['Build a game', 'working', 'Running a command']);
+  const cold = w.feed({ now: () => clock });
+  assert.deepEqual(await look(cold), ['Build a game', 'working', 'Running a command']);
+  fs.appendFileSync(s.file, JSON.stringify(c.say(n, 'All done.')) + '\n');
+  assert.deepEqual(await look(cold), ['Build a game', 'done', null]);
+});
+
+test('an opening message that is too long to read still gives a row', async t => {
+  const n = now(), w = world(t), dir = w.project('p');
+  const s = claude(w, dir, [c.user(n - 9 * MIN, [{ type: 'image', source: { data: 'A'.repeat(9 << 20) } }, { type: 'text', text: 'Build this' }]), c.use(n - MIN, 'Bash', { command: 'x' })]);
+  assert.ok(s.id);
+  const [x] = (await w.read()).threads;
+  assert.match(x.title, /^Session in p, \d+:\d\d [AP]M$/);
+  assert.equal(x.state, 'working');
+});
+
+test('an error after a question is an error', async t => {
+  const n = now(), ask = c.use(n - 5 * MIN, 'AskUserQuestion', { questions: [{ question: 'Red or blue?', options: [] }] }, 'q');
+  const limit = await one(t, [c.user(n - 9 * MIN, 'Build a game'), ask, c.fail(n - 2 * MIN, 'rate_limit', 'You have hit your session limit')]);
+  assert.deepEqual([limit.t.state, limit.t.doing, limit.t.question], ['stuck', 'Stopped by a usage limit', null]);
+  const net = await one(t, [c.user(n - 9 * MIN, 'Build a game'), c.say(n - 5 * MIN, 'Shall I make the lava red or blue?'), c.fail(n - 2 * MIN, 'unknown', 'API Error: Connection error.')]);
+  assert.deepEqual([net.t.state, net.t.doing], ['stuck', 'Stopped: the connection was lost']);
+  const again = await one(t, [c.user(n - 9 * MIN, 'Build a game'), c.fail(n - 6 * MIN, 'rate_limit', 'limit'), ask]);
+  assert.equal(again.t.state, 'asks');
+});
+
+test('a waiting note from before the last step says nothing', async t => {
+  const n = now();
+  const r = await one(t, [c.user(n - 9 * MIN, 'Build a game'), c.use(n - MIN, 'Bash', { command: 'x' })], {}, (w, s) => note(w, s, 'waiting', n - 5 * MIN));
+  assert.deepEqual([r.t.state, r.t.question], ['working', null]);
+});
+
+test('an event from the future does not keep a session working', async t => {
+  const n = now(), w = world(t), dir = w.project('p');
+  claude(w, dir, [c.user(n - 9 * MIN, 'Build a game'), c.use(n - 5 * MIN, 'Bash', { command: 'x' }), c.use(n + 600 * MIN, 'Bash', { command: 'x' })]);
+  let clock = n;
+  const f = w.feed({ now: () => clock }), a = (await w.read(f)).threads[0];
+  assert.deepEqual([a.state, a.seen_at], ['working', new Date(n - 5 * MIN).toISOString()]);
+  clock = n + 60 * MIN;
+  assert.equal((await w.read(f)).threads[0].state, 'unknown');
+});
+
+test('a real request is never taken for an errand', async t => {
+  const n = now(), w = world(t), dir = w.project('p'), words = ['Create a title screen for my game', 'Write a summary of my book', 'Suggest names for my dragon', 'Summarize the title fight of last night', 'Write a short summary of the interview transcript for the film crew', 'Generate a summary of this transcript for the film crew'];
+  for (const [i, text] of words.entries()) claude(w, dir, [c.user(n - 9 * MIN, text), c.say(n - (i + 1) * MIN, i % 2 ? 'Here it is.' : 'I can do that. Which colors do you want to see?')]);
+  claude(w, dir, [c.user(n - 9 * MIN, 'Plan my trip'), c.say(n - MIN, 'Which city do you want to start in?')], { entry: 'sdk-ts' });
+  claude(w, dir, [c.user(n - 9 * MIN, 'Light it'), c.title('Kite (background lighting)'), c.say(n - MIN, 'Lit.')]);
+  claude(w, dir, [c.user(n - 9 * MIN, 'Hello'), c.say(n - MIN, 'Hi')], { entry: 'sdk-cli' });
+  const feed = await w.read();
+  assert.deepEqual(feed.threads.map(x => x.title).sort(), [...words, 'Plan my trip', 'Kite (background lighting)'].sort());
+  assert.equal(feed.sources[0].note, '8 sessions in the last 24 hours. 1 small background session left out');
+});
+
+test('the newest are picked by what happened in them, not by the time of the file', async t => {
+  const n = now(), w = world(t), dir = w.project('p');
+  for (let i = 0; i < 65; i++) claude(w, dir, [c.user(n - 300 * MIN, `Old ${i}`), c.say(n - (200 + i) * MIN, 'Done.')], { at: n });
+  claude(w, dir, [c.user(n - 9 * MIN, 'Build a game'), c.say(n - 2 * MIN, 'Shall I make the lava red or blue?')], { at: n - 60 * MIN });
+  const feed = await w.read();
+  assert.deepEqual([feed.threads.length, feed.threads[0].title, feed.threads[0].state], [60, 'Build a game', 'asks']);
+  assert.deepEqual([feed.sources[0].found, feed.sources[0].shown], [66, 60]);
+  assert.ok(!feed.threads.some(x => ['Old 59', 'Old 64'].includes(x.title)) && feed.threads.some(x => x.title === 'Old 58'));
+});
+
+test('a last line longer than anything that is read never drops the row', async t => {
+  const n = now(), w = world(t), dir = w.project('p');
+  const s = claude(w, dir, [c.user(n - 9 * MIN, 'Build a game'), c.use(n - 4 * MIN, 'Bash', { command: 'x' }, 'big')]);
+  let clock = n;
+  const f = w.feed({ now: () => clock });
+  const look = async g => { clock += 3000; return (await w.read(g)).threads.map(x => [x.title, x.state]); };
+  await look(f);
+  const fd = fs.openSync(s.file, 'a'), part = Buffer.alloc(10 << 20, 65);
+  fs.writeSync(fd, '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"big","content":"');
+  for (let i = 0; i < 7; i++) fs.writeSync(fd, part);
+  fs.writeSync(fd, '"}]}}\n');
+  assert.deepEqual(await look(f), [['Build a game', 'working']]);
+  const cold = w.feed({ now: () => clock });
+  assert.deepEqual(await look(cold), [['Build a game', 'unknown']]);
+  fs.writeSync(fd, JSON.stringify(c.say(n, 'All done.')) + '\n');
+  fs.closeSync(fd);
+  assert.deepEqual(await look(f), [['Build a game', 'done']]);
+  assert.deepEqual(await look(cold), [['Build a game', 'done']]);
+});
+
+test('events and notes from the future change nothing', async t => {
+  const n = now(), far = n + 600 * MIN;
+  const r = await one(t, [c.user(n - 9 * MIN, 'Build a game'), c.use(n - MIN, 'Edit', { file_path: 'a.js' }), c.say(far, 'Shall I stop now or go on with it?')], {}, (w, s) => note(w, s, 'waiting', far));
+  assert.deepEqual([r.t.state, r.t.doing], ['working', 'Editing a.js']);
+});
+
+test('one session in two folders is one row, the newest', async t => {
+  const n = now(), w = world(t), id = uuid();
+  claude(w, w.project('a'), [c.user(n - 9 * MIN, 'Part'), c.say(n - 5 * MIN, 'Done.')], { id });
+  claude(w, w.project('b'), [c.user(n - 9 * MIN, 'Part'), c.say(n - 2 * MIN, 'Shall I go on with the next part?')], { id, at: n - 30 * MIN });
+  const feed = await w.read();
+  assert.deepEqual([feed.threads.map(x => [x.project, x.state]), feed.sources[0].found], [[['b', 'asks']], 1]);
 });

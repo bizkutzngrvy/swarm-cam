@@ -23,8 +23,8 @@ try {
   const page = await context.newPage();
   const text = selector => page.textContent(selector);
   const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-  for (const width of [1440, 1024, 866, 768, 390, 320]) {
-    await page.setViewportSize({width, height:900});
+  for (const width of [1920, 1440, 1024, 866, 768, 390, 320]) {
+    await page.setViewportSize({width, height:width===1920?1080:900});
     await page.goto(url(root));
     await page.waitForSelector('#rows .row');
     await page.evaluate(() => document.fonts.ready);
@@ -40,10 +40,23 @@ try {
     if (width >= 1440) {
       assert.equal(await text('#p-name'), 'Spillway path');
       assert.equal(await text('#what'), 'Intake station');
-      assert.deepEqual(await page.locator('#rows .doing .clip, #rows .next .clip')
+      assert.ok(await page.locator('.row .mark').evaluateAll(list=>list.every(n=>parseFloat(getComputedStyle(n).fontSize)>=10.5)));
+      assert.ok(await page.locator('.rest-row').evaluateAll(list=>list.every(n=>{
+        const r=n.getBoundingClientRect(), edge=document.querySelector('#board').getBoundingClientRect().bottom;
+        return r.top>=edge-1 || r.bottom<=edge+1;
+      })));
+      assert.deepEqual(await page.locator('#rows .doing .clip, #rows .next .clip, .row .dir, .rest-row .dir')
         .evaluateAll(cells=>cells.filter(c=>c.scrollWidth>c.clientWidth+1 || c.scrollHeight>c.clientHeight+1).map(c=>c.textContent)), []);
       assert.equal(await page.locator('#rows img.thumb:visible, #rows video.thumb:visible').count(), 8);
     }
+    if(width===390) {
+      assert.ok(await page.evaluate(()=>{
+        const mid = id=>{const r=document.querySelector(id).getBoundingClientRect();return r.y+r.height/2;};
+        return Math.abs(mid('#overview')-mid('#workspace'))<=1 &&
+          document.querySelector('#a-options').getBoundingClientRect().bottom < document.querySelector('#answer-where').getBoundingClientRect().top;
+      }));
+    }
+    assert.equal(await page.getAttribute('#logo','tabindex'),null);
     await page.click('#large');
     await page.waitForSelector('#big[open] img');
     await page.keyboard.press('Escape');
@@ -58,7 +71,7 @@ try {
       assert.equal(await page.evaluate(() => document.activeElement.tagName), 'ASIDE');
       assert.ok(await page.evaluate(() => document.querySelector('#detail').getBoundingClientRect().top < innerHeight));
     }
-    assert.equal(await text('#p-name'), 'Server tick rate');
+    assert.equal(await text('#p-name'), 'Opening sky');
     assert.match(await text('.identity'), /ProjectBreakwaterFeature.+PlatformChatGPTModelGPT/);
     assert.equal(await page.locator('#picture img').count(), 0);
     await page.click('#tab-done');
@@ -66,9 +79,18 @@ try {
     const finished = await text('#p-name');
     assert.ok(fixture.threads.some(t => t.state === 'done' && t.title === finished),
       'Done must select a completed thread');
+    const steps = structuredClone(fixture.threads);
     for (const [i,event] of fixture.events.entries()) {
       await page.click('#next-update');
-      const item = fixture.threads.find(t => t.id === event.thread);
+      const item = steps.find(t => t.id === event.thread);
+      Object.assign(item,event.set);
+      const expected = item.makes?.at(-1)?.src;
+      if (expected) {
+        const picture = page.locator('#picture img');
+        assert.ok((await picture.getAttribute('src')).endsWith(expected),expected);
+        await picture.evaluate(img=>img.decode());
+      } else assert.equal(await page.locator('#picture img, #picture video').count(),0);
+      await page.evaluate(()=>Promise.all(Array.from(document.images,img=>img.decode())));
       assert.equal(await text('#p-name'), item.title);
       assert.ok(await fits());
       if (i === 0) {

@@ -83,7 +83,7 @@ def look_values(path):
     return dict(re.findall(r'(--cc-[a-z0-9-]+):\s*([^;]+);', body))
 
 
-PICTURE = re.compile(r'(sample|board)/pictures/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(png|jpe?g|gif|webp|svg|webm|mp4)', re.I)
+PICTURE = re.compile(r'(sample|board)/pictures/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(png|jpe?g|gif|webp|webm|mp4)', re.I)
 KINDS = {'note', 'picture', 'page', 'file'}
 
 
@@ -206,10 +206,24 @@ class PlainText(unittest.TestCase):
                 data = p.read_bytes()
                 self.assertTrue(data.isascii(), f'{p.relative_to(ROOT)} has a non ASCII character')
 
+    def test_guide_links_open_separately(self):
+        for page in ('overview.html','package/overview.html','package/studio.html','package/desk.html'):
+            text = (ROOT / page).read_text()
+            links = re.findall(r'<a [^>]*href="[^"]*docs/[^"]+"[^>]*>', text)
+            self.assertTrue(links, page)
+            for tag in links:
+                self.assertIn('target="_blank" rel="noopener" referrerpolicy="no-referrer"', tag)
+                self.assertIn('href="https://github.com/bizkutzngrvy/swarm-cam/blob/main/docs/', tag)
+
     def test_no_web_addresses_in_package_code(self):
         for p in PKG.rglob('*'):
             if p.is_file() and p.suffix in {'.js', '.css', '.html', '.svg', '.json'}:
                 text = p.read_text(encoding='utf-8').replace('http://www.w3.org/2000/svg', '')
+                # Only an explicit click on a detached guide link may leave the computer.
+                if p.name in {'desk.html', 'studio.html', 'overview.html'}:
+                    text = re.sub(r'<a (?:class="inline" )?target="_blank" rel="noopener" referrerpolicy="no-referrer" '
+                                  r'href="https://github[.]com/bizkutzngrvy/swarm-cam/blob/main/docs/'
+                                  r'(?:guide|stack|studio)[.]md(?:#[a-z-]+)?">', '', text)
                 self.assertNotRegex(text, r'https?://', f'{p.relative_to(ROOT)} names a web address')
 
 
@@ -348,7 +362,7 @@ class CheckersCatchMistakes(unittest.TestCase):
             'unknown thread': lambda f: f['events'][0].update(thread='nobody'),
             'path out': lambda f: f['threads'][0].update(makes=[{'kind': 'picture', 'title': 'x', 'src': '../secret.png'}]),
             'web path': lambda f: f['threads'][0].update(makes=[{'kind': 'picture', 'title': 'x', 'src': 'C:/x/pictures/a.png'}]),
-            'missing picture': lambda f: f['threads'][0].update(makes=[{'kind': 'picture', 'title': 'x', 'src': 'sample/pictures/none.svg'}]),
+            'missing picture': lambda f: f['threads'][0].update(makes=[{'kind': 'picture', 'title': 'x', 'src': 'sample/pictures/none.png'}]),
             'not sample': lambda f: f.update(sample=False),
             'repeat id': lambda f: f['threads'].append(dict(f['threads'][0])),
         }

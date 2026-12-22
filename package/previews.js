@@ -1,28 +1,46 @@
 'use strict';
 // Shared by the overview and inspector. Never use the date of a local file.
 window.CCPreviews = (() => {
-  const allowed = /^(board|sample)\/pictures\/[a-z0-9][a-z0-9._-]{0,80}\.(png|jpe?g|webp|mp4|webm)$/i;
   const livePath = src => window.CCWorkspace?.live && CCReader.clean.livePicture(src);
   const path = src => livePath(src) ? '/' + src : src;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   // Animated images have no pause control. Freeze their first frame for
-  // reduced motion. Only same-origin live images go through the canvas.
+  // reduced motion. Local files can be drawn but cannot be read back.
   function load(element, src, base) {
-    if (reduced.matches && livePath(src) && /\.(gif|webp)$/.test(src)) {
+    if (reduced.matches && (/\.gif$/i.test(src) || livePath(src) && /\.webp$/i.test(src))) {
       element.addEventListener('load', () => {
         const canvas = document.createElement('canvas');
         const scale = Math.min(1,1920/Math.max(element.naturalWidth,element.naturalHeight));
         canvas.width = Math.max(1,Math.round(scale*element.naturalWidth));
         canvas.height = Math.max(1,Math.round(scale*element.naturalHeight));
         canvas.getContext('2d').drawImage(element,0,0,canvas.width,canvas.height);
-        element.src = canvas.toDataURL();
+        if (location.protocol === 'file:') {
+          canvas.className = element.className;
+          canvas.setAttribute('aria-label',element.alt || 'Still preview');
+          element.replaceWith(canvas);
+        } else element.src = canvas.toDataURL();
       },{once:true});
     }
     element.src = base ? new URL(path(src),base).href : path(src);
   }
+  // A report can arrive before its picture. Retry only that media node
+  // while its fallback is still on the page. Leave adjacent players alone.
+  function loadWithRetry(element,src,fallback,onRetry,base) {
+    element.onerror = () => {
+      if (!element.isConnected) return;
+      element.replaceWith(fallback);
+      setTimeout(() => {
+        if (!fallback.isConnected) return;
+        fallback.replaceWith(element);
+        element.src = element.src;
+        if (element.tagName === 'VIDEO') onRetry();
+      },30000);
+    };
+    load(element,src,base);
+  }
   function media(rows) {
     return rows.flatMap(owner => (owner.makes || [])
-      .filter(m => typeof m.src === 'string' && !m.src.includes('..') && (allowed.test(m.src) || livePath(m.src)))
+      .filter(m => CCReader.clean.picture(m.src) || livePath(m.src))
       .map(m => ({...m,owner})));
   }
   function time(item) {
@@ -56,5 +74,5 @@ window.CCPreviews = (() => {
       if (label.textContent!==value) label.textContent=value;
     }
   },15000);
-  return {media,latest,ageLabel,load,livePath};
+  return {media,latest,ageLabel,load,loadWithRetry,livePath};
 })();

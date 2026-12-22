@@ -18,6 +18,7 @@ try {
     assert.equal(await page.locator('#rail button').count(),5);
     assert.equal(await page.locator('#scene video').first().evaluate(v=>v.paused),true);
     assert.equal(await page.inputValue('#face'),'Handheld');
+    assert.equal(await page.innerText('#expand'),'Full screen');
     await page.click('#motion');
     await page.waitForFunction(()=>document.querySelector('#scene video').currentTime>.1);
     for(const view of ['focus','wall','compare','queue','lanes']) {
@@ -26,6 +27,9 @@ try {
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       assert.ok(await page.locator('#scene a[href*="pick="]').count()>0);
       if (view==='wall') assert.equal(await page.locator('#scene .tile').count(),8);
+      if ((width<=480 && view==='wall') || (width<=640 && view==='lanes')) {
+        assert.ok(await page.locator('#scene').evaluate(s=>s.children[1].offsetTop>s.children[0].offsetTop));
+      }
       if (view==='compare') {
         const selects = page.locator('#scene select');
         assert.equal(await selects.count(),2);
@@ -89,7 +93,7 @@ try {
     assert.equal(await page.getAttribute('#scene','data-columns'),'2');
     assert.equal(await page.locator('#controls').isVisible(),false);
     const visible=await page.locator('#scene .tile').first().innerText();
-    for (const term of ['Codex','Server tick rate','64 or 128 ticks?','Gemini CLI','Spillway visibility']) assert.ok(visible.includes(term),term);
+    for (const term of ['Codex','Opening sky','Dawn or dusk?','Gemini CLI','Spillway visibility']) assert.ok(visible.includes(term),term);
     await page.goto(studio.href+'?sample&name=Invalid&columns=9&board=1');
     assert.equal(await page.inputValue('#name'),'My workshop');
     assert.ok(await page.isVisible('#controls'));

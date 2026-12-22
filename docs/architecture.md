@@ -28,18 +28,18 @@ Running `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam
   - `live`: `true`
   - `version`: `"0.1.0"`
   - `at`: current UTC ISO timestamp
-  - `sources`: array of `{ tool, state, found, note }` where `state` is `ok`, `none`, or `error` and `note` is a plain-word explanation. Each tool reader fails independently without taking down the board.
+  - `sources`: array of `{ tool, state, found, shown, note }` where `state` is `ok`, `none`, or `error` and `note` is a plain-word explanation. Each tool reader fails independently without taking down the board.
   - `threads`: array matching the fields in [package/CONTRACT.md](../package/CONTRACT.md) (`id`, `project`, `project_type`, `stack`, `feature`, `title`, `tool`, `model`, `state`, `said`, `doing`, `seen_at`, `since_min`, `helpers`, `question`, `makes`, `areas`, `next`). Unknown values are `null`. `said` is always `null` in live mode.
 - **Scope and freshness:** Reads Claude Code and Codex sessions from the last 24 hours, capped at the newest 60. Sub-agents appear as `helpers` under their parent thread rather than separate rows.
 - **States:**
   - `working`: a turn is running and the session file moved within the last 20 minutes.
-  - `asks`: an explicit question or approval prompt is open, or the last message ends in a question (`question.text` up to 300 characters).
+  - `asks`: an explicit question is open (in Claude Code, an approval prompt too), or the last message ends in a question (`question.text` up to 300 characters).
   - `stuck`: the last turn ended in an error or hit a limit.
   - `done`: the turn finished without a pending question.
   - `unknown`: otherwise.
-- **Sanitized activity:** `doing` is constructed strictly from the tool action kind and a bare filename (for example `Editing player.js`). Command text, file contents, tool output, secrets, and full home paths are never included.
+- **Sanitized activity:** `doing` is constructed strictly from the tool action kind and a bare filename (for example `Editing player.js`). It never includes command text, file contents, or tool output. Titles and questions are cleaned text and can contain ordinary private words; see [Security](../SECURITY.md#what-swarm-cam-shows).
 - **Pictures:** Recent project images and clips (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.webm`, `.mp4`) discovered by the server are exposed under random per-run paths (`live/pictures/<16 hex>.<ext>`). The server maintains the mapping in memory and never accepts a filesystem path from the browser.
-- **Grouping:** On the main board, Codex threads appear under the **ChatGPT** tile while keeping `tool: "Codex"` and original model names in the data.
+- **Tiles:** In live mode the main board names the tile **Codex**. The example and manual reports group Codex threads under **ChatGPT**.
 - **CLI flags:** `--no-open`, `--port N`, `--check` (plain-word discovery summary with no session text), `--version`, and `--help`.
 
 ## Manual report flow

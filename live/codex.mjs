@@ -2,10 +2,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Records, sourceNote, sourceTrouble } from './records.mjs';
+import { Records, sourceTrouble } from './records.mjs';
 import { DAY, Track, errorWords, step, when } from './session.mjs';
 import { KB, MB, Tail, eachRecord, readAt, readHead } from './tail.mjs';
-import { clean, modelName, prompt, titleFrom } from './text.mjs';
+import { clean, firstName, modelName, prompt } from './text.mjs';
 
 const TOOL = 'Codex';
 const KINDS = new Set(['session_meta', 'turn_context', 'event_msg', 'response_item', 'token_usage_record']);
@@ -42,7 +42,7 @@ function said(p) {
 export function codexLine(t, m) {
   const p = m.payload;
   if (!KINDS.has(m.type) || !p || typeof p !== 'object') return;
-  const at = when(m.timestamp);
+  const at = t.when(m.timestamp);
   if (m.type === 'session_meta') { t.known++; return; }
   if (m.type === 'turn_context' || m.type === 'token_usage_record') { t.known++; if (typeof p.model === 'string') t.model = p.model; return; }
   if (typeof p.type !== 'string') return;
@@ -50,6 +50,7 @@ export function codexLine(t, m) {
   if (m.type === 'event_msg') {
     switch (p.type) {
       case 'task_started': case 'turn_started':
+        t.trouble = null;
         t.touch(at);
         { const asks = t.asks; t.start(at); t.asks = asks; }   // a question asked on the side stays open until a reply
         return;
@@ -57,13 +58,13 @@ export function codexLine(t, m) {
         t.touch(at);
         if (typeof p.last_agent_message === 'string') t.says(p.last_agent_message);
         const failed = p.error ? [p.error.codex_error_info, p.error.message].map(x => (typeof x === 'string' ? x : JSON.stringify(x ?? ''))).join(' ') : null;
-        return t.end(at, failed ? errorWords(failed) : p.last_agent_message ? null : t.trouble ?? null);
+        return t.end(at, failed ? errorWords(failed) : t.trouble ?? null);
       }
       case 'turn_aborted':
         t.touch(at);
         t.asks.clear();
         t.last = null;
-        return t.end(at, /limit|budget|error|fail/.test(String(p.reason)) ? errorWords(p.reason) : null);
+        return t.end(at, /limit|budget|error|fail/.test(String(p.reason)) ? errorWords(p.reason) : t.trouble ?? null);
       case 'error': {
         t.touch(at);
         const why = errorWords([p.codex_error_info, p.message].map(x => (typeof x === 'string' ? x : JSON.stringify(x ?? ''))).join(' '));
@@ -78,6 +79,7 @@ export function codexLine(t, m) {
         t.touch(at);
         return t.begin(at, p.message);
       case 'agent_message':
+        t.trouble = null;                         // it went on after the error
         t.touch(at);
         if (typeof p.message === 'string') t.says(p.message);
         return;
@@ -95,11 +97,13 @@ export function codexLine(t, m) {
         t.begin(at, text);
       } else if (p.role === 'assistant') {
         const text = (Array.isArray(p.content) ? p.content : []).map(c => c?.text).filter(x => typeof x === 'string').join('\n');
+        t.trouble = null;
         t.touch(at);
         if (text) t.says(text);
       }
       return;
     case 'function_call': case 'custom_tool_call': case 'local_shell_call': case 'web_search_call': case 'image_generation_call': {
+      t.trouble = null;
       t.touch(at);
       const name = String(p.name ?? p.type.replace(/_call$/, '')), input = p.arguments ?? p.input;
       t.running(at);
@@ -117,7 +121,7 @@ export function codexLine(t, m) {
       t.touch(at);
       t.asks.delete(p.call_id);
       const out = Array.isArray(p.output) ? p.output.map(x => x?.text).filter(x => typeof x === 'string').join('\n') : p.output;
-      t.mentions(out);
+      t.mentions(out, 'seen');
       return;
     }
     default:
@@ -169,15 +173,22 @@ class Session {
     this.track = new Track();
     this.tail = new Tail(file, {
       skip,
-      line: m => { codexLine(this.track, m); },
+      line: m => { if (!this.track.ahead(m.timestamp)) codexLine(this.track, m); },
+      keep: () => this.track.keep(),
       reset: () => { this.track.reset(); this.track.trouble = null; },
+      anew: () => { this.head = null; },
+      seen: () => this.track.activity !== null || this.track.odd,
       enough: () => this.track.open === false || this.track.openAt !== null,
     });
   }
 
-  read(st) {
-    if (!this.head || !this.head.first && !this.head.parent && this.head.size !== st.size && this.head.size < 4 * MB) this.head = readHeadOf(this.file, st);
+  read(st, now) {
+    this.track.now = now;
     this.tail.read(st);
+    this.blind = this.track.activity === null && st.size > this.tail.most;
+    if (this.track.odd || this.blind) this.track.activity ??= Math.min(st.mtimeMs, now);
+    if (!this.head || !this.head.first && !this.head.parent && this.head.size !== st.size && this.head.size < 4 * MB) this.head = readHeadOf(this.file, st);
+    if (this.head.started > now) this.head.started = st.birthtimeMs || null;
   }
 }
 
@@ -194,7 +205,7 @@ export class Codex {
   /** Codex keeps the names of its threads in one growing list. The last line for a thread wins. */
   readTitles() {
     try {
-      const file = path.join(this.folder, 'session_index.jsonl'), st = fs.statSync(file), mark = `${st.size}:${st.mtimeMs}`;
+      const file = path.join(this.folder, 'session_index.jsonl'), st = fs.lstatSync(file), mark = `${st.size}:${st.mtimeMs}`;
       if (mark === this.titlesMark) return;
       const from = Math.max(0, st.size - 2 * MB);
       this.titles = new Map();
@@ -202,17 +213,17 @@ export class Codex {
         if (typeof m.id === 'string' && typeof m.thread_name === 'string') this.titles.set(m.id, m.thread_name);
       }, { cut: from > 0 });
       this.titlesMark = mark;
-    } catch { /* without the list the first message names the thread */ }
+    } catch (e) { if (e.code === 'ENOENT') { this.titles.clear(); this.titlesMark = null; } }      // without the list a thread has no name
   }
 
-  async poll(now, most, breathe = async () => {}) {
+  async poll(now, breathe = async () => {}) {
     const since = now - DAY;
     let files;
     try { files = this.records.recent(now, since); } catch (e) { return { source: sourceTrouble(e, TOOL, this.where), sessions: [] }; }
     this.readTitles();
     const left = { found: 0, foreign: 0, agents: 0, programs: 0, locked: 0 };
     const rows = [], kids = [], all = new Map(), keep = new Set();
-    for (const { file, st } of files.slice(0, 400)) {
+    for (const { file, st } of files) {
       keep.add(file);
       let s = this.sessions.get(file);
       const fresh = !s;
@@ -220,18 +231,23 @@ export class Codex {
         this.sessions.set(file, s = new Session(file));
         Object.assign(s.tail, { first: 256 * KB });
       }
-      try { s.read(st); } catch { if (!s.head || !s.track.activity) { left.locked++; continue; } }
+      try { s.read(st, now); } catch { if (!s.head || !s.track.activity) { left.locked++; continue; } }
       if (fresh) await breathe();
       const { head, track } = s;
       if (!head.known && !track.known) { if (head.lines) left.foreign++; continue; }
       if (!head.id || (track.activity ?? 0) < since) continue;
-      all.set(head.id, s);
+      // Taken up again, a thread can have two files. The one where more happened last stands for it.
+      const other = all.get(head.id);
+      if (!other || track.activity > other.track.activity) all.set(head.id, s);
+    }
+    for (const s of all.values()) {
+      const { head, track } = s;
       if (head.parent) { kids.push(s); continue; }
       const first = head.first ?? track.first;
-      if (!first) continue;
-      if ((first.worker || head.side) && track.people <= (first.byAgent ? 0 : 1)) { left.agents++; continue; }
-      if (!track.tools && track.prompts < 2 && (first.chore || head.exec)) { left.programs++; continue; }
-      if (rows.length < most) rows.push(s);
+      if (!first && !track.tools && !track.last && !s.blind) continue;           // opened, and nothing asked yet
+      if ((first?.worker || head.side) && !track.asks.size && track.people <= (first?.byAgent ? 0 : 1)) { left.agents++; continue; }
+      if (!track.tools && track.prompts < 2 && !track.waits && !s.blind && head.exec) { left.programs++; continue; }
+      rows.push(s);
     }
     for (const f of this.sessions.keys()) if (!keep.has(f)) this.sessions.delete(f);
     const under = new Map(rows.map(s => [s, []]));
@@ -245,7 +261,7 @@ export class Codex {
       const moved = Math.max(s.track.activity ?? 0, ...mine.map(k => k.track.activity ?? 0));
       return {
         key: 'codex:' + s.head.id, tool: TOOL, cwd: s.head.cwd, started: s.head.started, activity: moved,
-        title: clean(this.titles.get(s.head.id), 160) ?? titleFrom((s.head.first ?? s.track.first).text),
+        title: firstName([this.titles.get(s.head.id)], (s.head.first ?? s.track.first)?.text),
         model: s.track.name ?? modelName(s.head.model), view: s.track.view(now, { moved }),
         helpers: mine.map(k => {
           const v = k.track.view(now, { helper: true });
@@ -255,6 +271,6 @@ export class Codex {
       };
     });
     left.found = sessions.length;
-    return { source: { ...sourceNote(TOOL, left), left }, sessions };
+    return { left, sessions };
   }
 }

@@ -12,9 +12,9 @@ If you open `index.html` directly from an unzipped folder with nothing running, 
 - **My agents** shows what Swarm Cam found by itself, with any manual reports beside it. **My reports** shows only the manual ones. **Example** shows eight made-up projects.
 - Select a row to pin its preview and details on the right. Select **Pinned** to follow the newest report again. On narrow screens, use **Back to the list** to return to the thread list.
 - Use the star to watch a thread and the priority control to change its place in the list. These preferences stay local to your browser and folder.
-- The top count combines working leads and working sub-agents. A plus sign means some counts are uncertain. At 20 minutes without activity, Swarm Cam flags a working thread and drops it from the active count. This is a freshness indicator; it cannot tell if a process stopped.
-- A lead can read **Done** while agents it handed work to are still running, because their own records do not always name the lead.
-- Codex sessions appear under the **ChatGPT** tile on the main board. Open **Inspect threads** to filter by the original tool label and find **Needs me**.
+- The top count combines working main agents and their working helpers. A plus sign means some counts are uncertain. At 20 minutes without activity, Swarm Cam flags a working thread and drops it from the active count. This is a freshness indicator; it cannot tell if a process stopped.
+- A main agent can read **Done** while agents it handed work to are still running, because their own records do not always name it.
+- Choose **More**, then **Threads**, to filter by tool or model and find **Needs me**.
 - **Next update** changes only the example. **Replay** starts the example over.
 
 ## Add another tool manually
@@ -31,8 +31,8 @@ Open **My reports** (or stay in live mode, where manual reports appear beside li
 
 Open `index.html` (or choose **Example** from the header) to explore eight fictional builds offline without connecting an AI.
 
-- **Breakwater** is a game built in **Unreal Engine**. Its **Level lighting** feature has a **Spillway visibility** thread (`Gemini CLI` / `Gemini`), while the ranked tick-rate question comes from `Codex` / `GPT` in a separate thread.
-- **Ops Hive** is a Python automation. Search for **bug reports** in **Inspect threads** to see its triage and dashboard threads together.
+- **Breakwater** is a game built in **Unreal Engine**. Its **Level lighting** feature has a **Spillway visibility** thread (`Gemini CLI` / `Gemini`), while the dawn or dusk question comes from `ChatGPT` / `GPT` in a separate thread.
+- **Ops Hive** is a Python automation. Search for **bug reports** in **Threads** to see its triage and dashboard threads together.
 - Combine **Gemini CLI**, **Gemini**, and **Needs me** to isolate **Foundry Props** (stuck on overlapping UV seams).
 - Choose **Next update** three times from the start to see **The Lantern Keepers** (an AI film series) ask for a narrator voice choice.
 - After ten updates, choose **Replay** to start over.
@@ -59,7 +59,7 @@ Live mode reads your Claude Code and Codex sessions directly, so upgrading `npx`
 | Fictional example | Start Swarm Cam with `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz` for live mode, or choose **My reports** for manual reports. |
 | Missing manual report | Ask your AI to confirm it saved and registered the report in `package/board/agents.js` inside the folder you opened. |
 | No matches | Choose **All**. A model filter hides threads whose model is unknown. |
-| Stale or unknown time | Check the original tool. In manual mode, **Stale** means the report is at least five minutes old. |
+| Stale or unknown time | Check the original tool. **Stale** means there has been no update for at least five minutes. An agent waiting for your answer goes stale too. |
 | Last good report | Ask the writer to repair the file named in the warning. The last good update stays visible until then. |
 | Preview unavailable | Ask the writer to check the local copy, or use a still image if a clip will not play. |
 | Reader stopped | Unzip the whole archive and use a current browser with local file isolation enabled. |
@@ -69,11 +69,11 @@ Live mode reads your Claude Code and Codex sessions directly, so upgrading `npx`
 Open [Stream desk](../package/desk.html) from Swarm Cam. Keep the desk on your private monitor. Open the audience window and check that it is completely blank. Allow the pop-up if asked. Practice before capturing anything.
 
 1. Pick a still image or silent clip with **Choose media** (or ask your AI to prepare a clean copy for you to review on Stream desk). A saved suggestion in `package/onair.js` is only a private reminder; it never puts anything on air by itself.
-2. To include optional words, pick a thread from your board or the example and choose **Add project**. Turn on **What is behind a change** only if you want those listed details included. Drafting notes here never sends instructions to an agent.
+2. To include optional words, pick a thread from **My reports** or the example and choose **Add project**. Sessions Swarm Cam found by itself are not listed here. Turn on **What is behind a change** only if you want those listed details included. Drafting notes here never sends instructions to an agent.
 3. Press **Review for air**. Read every word and watch the entire clip. Cancel to remove anything sensitive. Press **Show on air** to send that exact approved copy to the audience window. Later changes require a new review and release.
 4. Capture only the audience window in your streaming software. Press **Clear now** to go blank immediately, or **Take a break** to show "Back in a moment". Closing the desk also clears the audience window. Hide the capture source first when you need an instant cut.
 
-Stream desk accepts JPG, PNG, WebP, MP4, or WebM up to 64 MiB and sends pixels up to 1920 by 1080 with no audio. Any text baked into the image itself will be visible. Keep the desk and audience window open in the same Chromium browser.
+Stream desk accepts JPG, PNG, WebP, MP4, or WebM up to 64 MB and sends pixels up to 1920 by 1080 with no audio. Any text baked into the image itself will be visible. Keep the desk and audience window open in the same Chromium browser. Keep the audience window visible: if it is minimized or covered for several minutes, the browser may slow it down and it shows "Back in a moment". If the desk itself freezes, **Clear now** cannot answer, so hide the capture source in OBS.
 
 ## Finish a session
 

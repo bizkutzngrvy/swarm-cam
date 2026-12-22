@@ -59,10 +59,11 @@ export function sourceTrouble(e, tool, where) {
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /** The line under the tool's name. */
-export function sourceNote(tool, { found, foreign = 0, agents = 0, programs = 0, locked = 0 }) {
+export function sourceNote(tool, { found, shown = found, foreign = 0, agents = 0, programs = 0, locked = 0 }) {
   if (!found && foreign) return { state: 'error', note: `${tool} saves its sessions in a new way that this version of Swarm Cam cannot read yet. Look for a newer Swarm Cam` };
   if (!found && locked) return { state: 'error', note: `${tool} sessions are here, but they could not be opened. Swarm Cam will try again` };
   const extra = [];
+  if (found > shown) extra.push(`${found - shown} with older activity ${found - shown === 1 ? 'is' : 'are'} not shown`);
   if (agents) extra.push(`${plural(agents, 'session', 'sessions')} started by other agents left out`);
   if (programs) extra.push(`${plural(programs, 'small background session', 'small background sessions')} left out`);
   if (foreign + locked) extra.push(`${foreign + locked} could not be read`);

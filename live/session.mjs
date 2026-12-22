@@ -1,6 +1,6 @@
 // What one record says: is a turn running, did it end, does it ask. Both readers feed this.
 import { own } from './tail.mjs';
-import { clean, endingQuestion, fileName, modelName, prompt } from './text.mjs';
+import { clean, endingQuestion, fileName, modelName, prompt, withoutBlocks, withoutQuotes } from './text.mjs';
 
 export const MINUTE = 60000, FRESH = 20 * MINUTE, DAY = 24 * 60 * MINUTE;
 const PICTURE_END = /\.(?:png|jpe?g|webp|gif|webm|mp4)(?![A-Za-z0-9])/gi;
@@ -30,16 +30,30 @@ export function picturePaths(text) {
 }
 
 export class Track {
-  constructor() { this.reset(); }
+  constructor() { this.now = null; this.reset(); }
 
   reset() {
     Object.assign(this, {
       open: null, openAt: null, endAt: null, error: null, last: null, act: null, tools: false, model: null,
-      activity: null, said: null, people: 0, prompts: 0, first: null, asks: new Map(), claims: new Map(), known: 0,
+      activity: null, said: null, people: 0, prompts: 0, first: null, odd: false, asks: new Map(), claims: new Map(), known: 0,
     });
   }
 
-  says(text) { this.last = own(text.slice(-6000)); }
+  /** The time of an event, or null when it lies in the future: a wrong clock must not keep a session at work. */
+  when(v) {
+    const t = when(v);
+    if (t === null || t <= (this.now ?? Date.now()) + 2 * MINUTE) return t;
+    this.odd = true;
+    return null;
+  }
+
+  /** Is this event from the future? It is passed over before it changes anything. */
+  ahead(v) { return this.when(v) === null && when(v) !== null; }
+
+  /** What is known now, to be put back when a newer reading finds nothing at all. */
+  keep() { const was = { ...this }; return () => Object.assign(this, was); }
+
+  says(text) { this.last = own(withoutQuotes(withoutBlocks(text.slice(-60000))).slice(-6000)); }
 
   touch(t) { if (t && t > (this.activity ?? 0)) this.activity = t; }
 
@@ -88,13 +102,17 @@ export class Track {
 
   claim(path, how) {
     if (typeof path !== 'string' || !path || path.length > 1000) return;
-    if (this.claims.get(path) === 'made') how = 'made';
+    const was = this.claims.get(path);            // the strongest word stands: made, then named, then only seen
+    if (was === 'made' || was === 'named' && how === 'seen') how = was;
     this.claims.delete(path);
     this.claims.set(own(path), how);
-    if (this.claims.size > CLAIMS) this.claims.delete(this.claims.keys().next().value);
+    if (this.claims.size > CLAIMS) this.claims.delete([...this.claims].find(c => c[1] === 'seen')?.[0] ?? this.claims.keys().next().value);
   }
 
-  mentions(text) { for (const p of picturePaths(text)) if (!this.claims.has(p)) this.claim(p, 'named'); }
+  mentions(text, how = 'named') { for (const p of picturePaths(text)) this.claim(p, how); }
+
+  /** Does it wait for a person? Such a session is never left out. */
+  get waits() { return this.asks.size > 0 || this.open === false && !this.error && endingQuestion(this.last) !== null; }
 
   /** moved: when anything of this session was last written. note: what its open program says, if it says anything. */
   view(now, { moved = this.activity, note = null, helper = false } = {}) {
@@ -102,18 +120,17 @@ export class Track {
     const mins = t => (t ? Math.max(0, Math.floor(((moved ?? now) - t) / MINUTE)) : null);
     const out = { state: 'unknown', since_min: null, question: null, doing: null };
     const ask = (text, options, t) => Object.assign(out, { state: 'asks', since_min: mins(t), question: { text, options, since_min: mins(t) } });
-    if (this.asks.size && !helper) {
-      const a = [...this.asks.values()].pop();
-      return ask(a.text, a.options, a.at);
-    }
+    const a = helper ? null : [...this.asks.values()].pop();
+    const failed = this.open === false && this.error;
+    if (a && !(failed && (this.endAt ?? Infinity) >= (a.at ?? 0))) return ask(a.text, a.options, a.at);
     if (this.open) {
-      if (note?.waiting && !helper) return ask(this.act ? `It is waiting for your permission: ${this.act}` : 'It is waiting for you.', [], note.at ?? this.activity);
+      if (note?.waiting && !helper && note.at >= (this.activity ?? 0) - 2000) return ask(this.act ? `It is waiting for your permission: ${this.act}` : 'It is waiting for you.', [], note.at);
       if (note?.idle && note.at > (this.activity ?? 0) + 2000) return out;
       if (moved && now - moved <= FRESH) Object.assign(out, { state: 'working', since_min: mins(this.openAt), doing: this.act ?? 'Thinking' });
       return out;
     }
     if (this.open === null) return out;
-    if (this.error) return Object.assign(out, { state: 'stuck', since_min: mins(this.endAt), doing: this.error });
+    if (failed) return Object.assign(out, { state: 'stuck', since_min: mins(this.endAt), doing: this.error });
     const q = helper ? null : endingQuestion(this.last);
     if (q) return ask(q, [], this.endAt);
     return Object.assign(out, { state: 'done', since_min: mins(this.endAt) });

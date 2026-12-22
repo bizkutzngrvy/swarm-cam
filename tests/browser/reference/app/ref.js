@@ -124,7 +124,7 @@
     return best || ts[0];
   }
   /* One path rule for every picture: a picture folder, then a plain file name of at most 80 characters, no .. anywhere. */
-  var PICNAME = /^(pictures|sample\/pictures|board\/pictures)\/([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/, PICEND = /\.(png|jpe?g|gif|webp|svg|webm|mp4)$/i;
+  var PICNAME = /^(pictures|sample\/pictures|board\/pictures)\/([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/, PICEND = /\.(png|jpe?g|gif|webp|webm|mp4)$/i;
   function picPath(v, folders) {
     var m = typeof v === 'string' ? PICNAME.exec(v) : null;
     return m && folders.indexOf(m[1]) >= 0 && PICEND.test(m[2]) && v.indexOf('..') < 0 ? v : null;
@@ -399,7 +399,7 @@
   var air = { panel: null, header: null, label: null, box: null, rows: new Map(), lines: [], last: new Map() }, live = true, flashed = false, briefed = false;
   function airPic(v) {
     if (typeof v !== 'string') return null;
-    if (BUG === 'dotdot-picture') return /^(pictures|sample\/pictures|board\/pictures)\/.+\.(png|jpe?g|gif|webp|svg|webm|mp4)$/i.test(v) ? v : null;
+    if (BUG === 'dotdot-picture') return /^(pictures|sample\/pictures|board\/pictures)\/.+\.(png|jpe?g|gif|webp|webm|mp4)$/i.test(v) ? v : null;
     return picPath(v, ['pictures', 'sample/pictures', 'board/pictures']);
   }
   /* A name as text, or (?alt=split-names) one span per word: both read the same. */

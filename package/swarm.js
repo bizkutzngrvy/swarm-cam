@@ -19,6 +19,7 @@ const num = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
 const list = (v, max, each) => Array.isArray(v) ? v.slice(0, max).map(each).filter(x => x !== null) : null;
 const toolName = v => {
   const t = txt(v, 80);
+  if (watching) return t;
   return t && /^(?:openai\s+)?(?:codex(?:\s+(?:cli|app))?|chat\s?gpt)$/i.test(t) ? 'ChatGPT' : t;
 };
 const modelName = v => txt(v, 80);
@@ -27,12 +28,7 @@ const span = s => s < 90 ? '1 min' : s < 3600 ? Math.round(s / 60) + ' min' : s 
 const ago = s => s < 90 ? 'just now' : span(s) + ' ago';
 
 /* ---- one feed, checked again here so the page never leans on its caller ---- */
-const PATH = /^(board|sample)\/pictures\/[a-z0-9][a-z0-9._-]{0,80}\.(png|jpe?g|webp|mp4|webm)$/i;
 const isClip = src => /\.(mp4|webm)$/i.test(src);
-function media(t) {      // the shared filter when it is on the page, and the same rule here
-  const good = t.makes.filter(m => typeof m.src === 'string' && !m.src.includes('..') && (PATH.test(m.src) || CCPreviews.livePath(m.src)));
-  return window.CCPreviews?.media ? window.CCPreviews.media([{makes: good}]) : good;
-}
 function clean(t) {
   const id = t && typeof t === 'object' && !Array.isArray(t) && typeof t.id === 'string' && t.id.trim() ? t.id : null;
   if (!id || id.length > (watching ? 87 : 80)) return null;
@@ -46,7 +42,7 @@ function clean(t) {
     helpers: list(t.helpers, 50, h => h && typeof h === 'object' ? {job: txt(h.job, 120), tool: toolName(h.tool), model: modelName(h.model), state: STATES.includes(h.state) ? h.state : 'unknown', doing: txt(h.doing, 200), areas: words(h.areas, 20, 80)} : null),
     makes: list(t.makes, 50, m => m && typeof m === 'object' ? {kind: txt(m.kind, 10) || 'file', src: typeof m.src === 'string' ? m.src : null, label: txt(m.label, 120), at: num(m.at_min)} : null) || []};
   out.name = out.title || out.feature || 'Untitled thread';
-  out.shots = media(out);
+  out.shots = CCPreviews.media([{makes:out.makes}]);
   return out;
 }
 
@@ -71,7 +67,7 @@ const hint = (e, text) => { const s = say(text); if (e.title !== s) e.title = s;
 const svg = (box, d) => { const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); s.setAttribute('viewBox', box); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); p.setAttribute('fill', 'none'); p.setAttribute('stroke', 'currentColor'); p.setAttribute('stroke-width', '1.5'); s.append(p); return s; };
 const paper = () => svg('0 0 18 18', 'M4 2h7l3 3v11H4zM11 2v3h3');
 function mark(tool) {
-  const code = { 'ChatGPT':'CG', 'Claude Code':'CC', 'Gemini CLI':'GE', 'Grok Bot':'GB', 'T3 Code':'T3', 'Antigravity':'AG' };
+  const code = { 'Codex':'CX', 'ChatGPT':'CG', 'Claude Code':'CC', 'Gemini CLI':'GE', 'Grok Bot':'GB', 'T3 Code':'T3', 'Antigravity':'AG' };
   const letters = Object.hasOwn(code, tool) ? code[tool] : tool ? [...tool][0].toUpperCase() : '?';
   const badge = el('span', 'mark', letters);
   badge.dataset.key = Object.hasOwn(code, tool) ? letters : 'unknown';
@@ -80,12 +76,24 @@ function mark(tool) {
 }
 
 /* ---- pictures ---- */
-const failed = new Map();      // a path that did not open is tried again after half a minute
-const opens = m => !(failed.has(m.src) && now() - failed.get(m.src) < 30);
+const failed = new Map();
+function expireFailures() {
+  const time = performance.now();
+  for (const [src,until] of failed) {
+    if (until > time) break;
+    failed.delete(src);
+  }
+}
+const opens = m => !failed.has(m.src);
 function show(m, big) {
   const clip = isClip(m.src), e = el(clip ? 'video' : 'img');
   if (clip) { e.muted = true; e.playsInline = true; e.preload = 'metadata'; if (big) { e.loop = true; e.controls = big === 'large'; e.autoplay = !still.matches; } } else { e.alt = big ? say(m.label || 'Picture from the report') : ''; e.decoding = 'async'; }
-  e.onerror = () => { failed.set(m.src, now()); later(); };
+  e.onerror = () => {
+    failed.delete(m.src);
+    failed.set(m.src, performance.now() + 30000);
+    if (failed.size > 512) failed.delete(failed.keys().next().value);
+    later();
+  };
   CCPreviews.load(e,m.src,assets); return e;
 }
 still.addEventListener('change',()=>{
@@ -123,28 +131,41 @@ function order(l) {
 function top() {
   const l = live(), work = threads.flatMap(atWork), leads = work.filter(w => w.lead).length, dark = threads.some(t => t.state === 'unknown' || t.state !== 'done' && unverified(t));
   const blind = !feed || feed.off === true;
-  put($('total'), feed?.stopped ? 'Last known reports' : blind || !work.length && dark ? '? active agents' : many(work.length, 'active agent'));
-  hint($('total'), 'Leads and sub-agents whose last report says they are at work and is under 20 minutes old');
-  put($('leads'), feed?.stopped ? 'Waiting to reconnect' : !feed ? 'Not known yet' : blind ? 'Not known' : many(leads, 'lead') + ' at work');
-  hint($('leads'), blind ? '' : many(leads, 'lead') + ' and ' + many(work.length - leads, 'sub-agent') + ' at work');
+  const onlyOld = feed?.stopped && threads.every(t => t.old);
+  put($('total'), onlyOld ? 'Last known reports' : blind || !work.length && dark ? watching ? 'Activity unknown' : '? active agents' : many(work.length, 'active agent'));
+  hint($('total'), 'Main agents and helpers whose last report says they are at work and is under 20 minutes old');
+  put($('leads'), onlyOld ? 'Waiting to reconnect' : !feed ? 'Not known yet' : blind ? 'Not known' : many(leads, 'main agent') + ' at work');
+  hint($('leads'), blind ? '' : many(leads, 'main agent') + ' and ' + many(work.length - leads, 'helper') + ' at work');
   for (const [go, word] of [['asks', n => n === 1 ? 'asks you' : 'ask you'], ['stuck', () => 'stuck'], ['stall', n => n === 1 ? 'stall' : 'stalls']]) {
     const b = $('counts').querySelector('[data-go=' + go + ']'), n = l.filter(t => kind(t) === go).length; put(b, n + ' ' + word(n)); b.hidden = !n; }
   put($('n-live'), blind ? '?' : l.length); put($('n-done'), blind ? '?' : done().length); put($('n-threads'), blind ? '? threads' : many((view === 'live' ? l : done()).length, 'thread'));
-  put($('tab-live').firstChild, feed?.stopped ? 'Last seen ' : 'Live ');
+  put($('tab-live').firstChild, onlyOld ? 'Last seen ' : feed?.stopped ? 'Open ' : 'Live ');
   const s = $('source'); put(s, watching ? 'My agents' : !feed ? 'Connecting' : feed.sample ? 'Example' : 'My reports'); s.classList.toggle('sample', feed?.sample === true);
   put($('news'), notes.length ? notes[0] + (notes.length > 1 ? ' +' + (notes.length - 1) + ' more' : '') : ''); hint($('news'), notes.join('\n'));
   systems(work); document.title = (l.some(t => RANK[kind(t)] < 2) ? '(' + l.filter(t => RANK[kind(t)] < 2).length + ') ' : '') + 'Swarm Cam | ' + s.textContent;
 }
 let tiles = '';
 function systems(work) {      // one tile for each tool that the reports name. Both names of ChatGPT stand in one tile
-  const m = new Map(), tile = tool => { const key = tool === null ? '' : 'tool ' + tool.toLowerCase(); if (!m.has(key)) m.set(key, {tool, n: 0, all: 0, dark: 0}); return m.get(key); };
-  for (const t of threads) { const lead = tile(t.tool); lead.all++; if (t.state === 'unknown' || t.state !== 'done' && unverified(t)) lead.dark++; for (const h of t.helpers || []) { const x = tile(h.tool); x.all++; if (h.state === 'unknown' || h.state === 'working' && unverified(t)) x.dark++; } }
+  const m = new Map(), tile = tool => { const key = tool === null ? '' : 'tool ' + tool.toLowerCase(); if (!m.has(key)) m.set(key, {tool, n: 0, all: 0, dark: 0, old: 0, waiting: 0, finished: 0}); return m.get(key); };
+  for (const t of threads) { const lead = tile(t.tool); lead.all++; if (t.old) lead.old++; if (kind(t) === 'asks') lead.waiting++; if (kind(t) === 'done') lead.finished++; if (t.state === 'unknown' || t.state !== 'done' && unverified(t)) lead.dark++; for (const h of t.helpers || []) { const x = tile(h.tool); x.all++; if (h.state === 'unknown' || h.state === 'working' && unverified(t)) x.dark++; } }
   for (const w of work) tile(w.tool).n++;
   let l = [...m.values()].sort((a, b) => (a.tool === null) - (b.tool === null) || b.n - a.n || b.all - a.all || a.tool.localeCompare(b.tool));
   const room = innerWidth >= 2800 ? 6 : innerWidth >= 1700 ? 5 : 4;
-  if (l.length > room) { const rest = l.slice(room - 1); l = l.slice(0, room - 1); l.push({more: rest, n: rest.reduce((s, x) => s + x.n, 0), dark: rest.reduce((s, x) => s + x.dark, 0)}); }
+  if (l.length > room) { const rest = l.slice(room - 1); l = l.slice(0, room - 1); l.push({more: rest, old: rest.reduce((s,x)=>s+x.old,0), waiting: rest.reduce((s,x)=>s+x.waiting,0), n: rest.reduce((s, x) => s + x.n, 0), dark: rest.reduce((s, x) => s + x.dark, 0)}); }
   const cells = l.map(x => ({x, name: x.more ? x.more.length + ' more tools' : x.tool ?? 'Tool not told', n: !x.n && x.dark ? '?' : String(x.n) + (x.dark ? '+' : ''), wide: Math.round(100 * x.n / Math.max(1, work.length)),
-    say: x.more ? x.more.map(y => (y.tool ?? 'Tool not told') + ' ' + (!y.n && y.dark ? '?' : y.n + (y.dark ? '+' : ''))).join(', ') : 'Leads and sub-agents at work' + (x.dark ? '. Some reports are old or do not tell, so there may be more' : '')}));
+    say: x.more ? x.more.map(y => (y.tool ?? 'Tool not told') + ' ' + (!y.n && y.dark ? '?' : y.n + (y.dark ? '+' : ''))).join(', ') : 'Main agents and helpers at work' + (x.dark ? '. Some reports are old or do not tell, so there may be more' : '')}));
+  if (watching) {
+    for (const cell of cells) {
+      const {x} = cell;
+      const parts = [];
+      if (x.n) parts.push(x.n + ' working');
+      if (x.waiting) parts.push(x.waiting + ' waiting');
+      if (x.finished && !parts.length) parts.push(x.finished + ' done');
+      if (x.old) parts.push('Old');
+      cell.n = parts.join(' / ') || 'Idle';
+      cell.say = cell.n;
+    }
+  }
   const key = JSON.stringify(cells.map(c => [c.name, c.n, c.wide, c.say])); if (key === tiles) return; tiles = key;
   $('systems').replaceChildren(...cells.map(c => { const bar = el('i'); bar.style.width = c.wide + '%'; const e = el('div', 'system', null, el('div', 'sys', null, c.x.more ? el('span', 'mark', '+') : mark(c.x.tool), el('b', '', c.name), el('strong', '', c.n)), el('span', 'meter', null, bar)); hint(e, c.name + ': ' + c.say); return e; }));
 }
@@ -193,16 +214,16 @@ function fill(r, t) {
   r.pri.dataset.p = m.pri; put(r.pri, {high: 'High', normal: 'Normal', low: 'Low'}[m.pri]); hint(r.pri, 'Priority. Press to change');
   if (r.tool !== t.tool) { r.tool = t.tool; r.spot.firstChild.replaceWith(mark(t.tool)); }
   put(r.dir, t.project || 'No project'); hint(r.spot, (t.tool || 'Tool not told') + ', ' + (t.project || 'no project')); put(r.label, t.name); hint(r.cell, [t.name, t.feature, t.project].filter(Boolean).join(' / '));
-  const pic = still1(t), src = pic?.src ?? null; if (r.pic !== src) { r.pic = src; r.thumb = thumb(r.thumb, pic, 'thumb'); }
+  const pic = still1(t), src = pic?.src ?? null; if (r.pic !== src) { r.pic = src; r.thumb = thumb(r.cell.querySelector('.thumb') || r.thumb, pic, 'thumb'); }
   put(r.platform, t.tool || 'Unknown app'); hint(r.platform, t.tool || 'Platform not reported');
-  put(r.model, t.model || '?'); hint(r.model, t.model ? 'Model: ' + t.model : 'The report does not name the model');
-  const doing = t.question ? t.question.text : t.doing; put(r.doing, doing || 'Not told'); r.doing.classList.toggle('none', !doing); hint(r.doing, doing || 'The report does not say');
-  const next = t.next?.[0]; put(r.next, next ? next : t.next ? 'Nothing queued' : 'Not told'); r.next.classList.toggle('none', !next); hint(r.next, t.next?.length ? t.next.join('\n') : 'The report names no next step');
-  // how many sub-agents: null means the report does not tell. Zero is only shown when it says none
-  put(r.n, t.helpers === null || unverified(t) && h.length ? '?' : h.length); const total = t.helpers?.length; if (r.of !== total) { r.of = total; r.more.replaceChildren(...(total ? [document.createTextNode('/ ' + total), el('i', '', ' in all')] : [])); }
-  r.agents.classList.toggle('zero', t.helpers !== null && !h.length); hint(r.agents, t.helpers === null ? 'The report does not tell of sub-agents' : many(h.length, 'sub-agent') + ' at work in the last report, ' + total + ' in all');
+  put(r.model, t.model || (watching ? '' : '?')); hint(r.model, t.model ? 'Model: ' + t.model : 'The report does not name the model');
+  const doing = t.question ? t.question.text : t.doing; put(r.doing, doing || (watching ? '' : 'Not told')); r.doing.classList.toggle('none', !doing); hint(r.doing, doing || 'The report does not say');
+  const next = t.next?.[0]; put(r.next, next || (watching ? '' : t.next ? 'Nothing queued' : 'Not told')); r.next.classList.toggle('none', !next); hint(r.next, t.next?.length ? t.next.join('\n') : 'The report names no next step');
+  // how many helpers: null means the report does not tell. Zero is only shown when it says none
+  put(r.n, t.helpers === null || unverified(t) && h.length ? watching ? '' : '?' : h.length); const total = t.helpers?.length; if (r.of !== total) { r.of = total; r.more.replaceChildren(...(total ? [document.createTextNode('/ ' + total), el('i', '', ' in all')] : [])); }
+  r.agents.classList.toggle('zero', t.helpers !== null && !h.length); hint(r.agents, t.helpers === null ? 'The report does not tell of helpers' : many(h.length, 'helper') + ' at work in the last report, ' + total + ' in all');
   put(r.strong, t.old ? 'Old' : WORD[k]); const s = since(t, t.question ? t.question.since ?? t.since : t.since);
-  put(r.small, k === 'stall' ? '' : k === 'unknown' ? 'seen ' + seenWord(t) : s === null ? age(t) === null ? '' : 'seen ' + seenWord(t) : k === 'asks' ? ago(s) : 'for ' + span(s)); r.stall.hidden = k !== 'stall'; if (k === 'stall') { put(r.stall, 'Stall, ' + span(age(t))); hint(r.stall, 'It says Working, but no report came for ' + span(age(t)) + '. The rule: 20 minutes'); }
+  put(r.small, t.old || k === 'stall' ? '' : k === 'unknown' ? 'seen ' + seenWord(t) : s === null ? age(t) === null ? '' : 'seen ' + seenWord(t) : k === 'asks' ? ago(s) : 'for ' + span(s)); r.stall.hidden = k !== 'stall'; if (k === 'stall') { put(r.stall, 'Stall, ' + span(age(t))); hint(r.stall, 'It says Working, but no report came for ' + span(age(t)) + '. The rule: 20 minutes'); }
   const tools = [...new Set(atWork(t).map(w => w.tool))], use = JSON.stringify(tools); if (r.use !== use) { r.use = use; r.using.replaceChildren(...tools.slice(0, 3).map(mark)); hint(r.using, tools.length ? 'At work now: ' + tools.map(x => x ?? 'tool not told').join(', ') : ''); }
   const label = say([t.name, t.project || 'no project', t.tool || 'tool not told', t.old ? 'Old' : WORD[k], doing].filter(Boolean).join(', ')); if (r.label.getAttribute('aria-label') !== label) r.label.setAttribute('aria-label', label);
 }
@@ -215,8 +236,8 @@ const rests = new Map();
 function restRow(t) {
   let r = rests.get(t.id); if (!r) { r = {el: el('button', 'rest-row'), p: el('span', 'p', null, paper()), dir: el('span', 'dir'), mark: el('span', 'mark'), label: el('span', 'label'), model: el('span', 'clip'), said: el('span', 'clip'), using: el('span', 'using')}; r.spot = el('span', 'spot', null, r.mark, r.dir); r.el.append(el('span', 'thread', null, r.spot, r.p, r.label), el('span', 'lead', null, r.model), el('span', 'said', null, r.said), el('span', 'status', null, el('span', '', 'Done'), r.using)); r.el.onclick = () => pin(t.id); look(r.el, t.id); rests.set(t.id, r); }
   if (r.tool !== t.tool) { r.tool = t.tool; r.spot.firstChild.replaceWith(mark(t.tool)); }
-  const pic = still1(t), src = pic?.src ?? null; if (r.pic !== src) { r.pic = src; r.p = thumb(r.p, pic, 'p'); }
-  put(r.dir, t.project || 'No project'); put(r.label, t.name); put(r.model, t.model || '?'); put(r.said, 'Last report ' + seenWord(t) + (t.doing ? '. ' + t.doing : '')); hint(r.el, [t.name, t.project].filter(Boolean).join(' / ')); r.el.classList.toggle('active', t.id === shown); return r.el;
+  const pic = still1(t), src = pic?.src ?? null; if (r.pic !== src) { r.pic = src; r.p = thumb(r.el.querySelector('.p') || r.p, pic, 'p'); }
+  put(r.dir, t.project || 'No project'); put(r.label, t.name); put(r.model, t.model || (watching ? '' : '?')); put(r.said, 'Last report ' + seenWord(t) + (t.doing ? '. ' + t.doing : '')); hint(r.el, [t.name, t.project].filter(Boolean).join(' / ')); r.el.classList.toggle('active', t.id === shown); return r.el;
 }
 
 /* ---- the fit: the rows share the height of the board. When there are too many it scrolls ---- */
@@ -226,16 +247,17 @@ function layout(l, d) {
   const u = phone.matches ? 1 : Math.max(1, Math.min(innerWidth / 1920, 2)), css = document.documentElement.style; css.setProperty('--u', u.toFixed(3));      // a very wide window: everything grows with the type
   if (phone.matches) { for (const k of ['tight', 'low', 'mid']) set(k, false); return; }
   set('tight', n > tall / 125 || tall < 940);
-  const H = $('board').clientHeight, gap = c.contains('tight') ? 2 : 4, cap = Math.max(62, Math.min(tall * .0595, 130)), fit = k => Math.floor((H - (k ? 30 * u + 4 + k * (40 * u + 4) : 0)) / Math.max(1, n) - gap);
-  let k = Math.min(3, d.length); while (k > 0 && fit(k) < Math.min(cap, 50 * u)) k--; if (!k && d.length && fit(1) >= 30) k = 1;
+  const H = $('board').clientHeight, gap = c.contains('tight') ? 2 : 4, cap = Math.max(62, Math.min(tall * .0595, 130)), fit = k => ((H - (k ? 30 * u + 4 + k * (40 * u + 4) : 0)) / Math.max(1, n) - gap);
+  let k = Math.min(3, d.length);
+  while (k > 0 && fit(k) < 30) k--;
   const type = Math.max(14, Math.min(innerWidth * .0086, 30)), row = Math.max(30, type * 1.45, Math.min(cap, fit(k)));      // the type grows with the window, so the lowest row does too
   css.setProperty('--row', row + 'px'); const one = Math.max(38, type * 2.4); set('low', row < one && n); set('mid', row >= one && row < Math.max(56, type * 3.4));
 }
-function extra(t) {      // spare room under the lists belongs to the sub-agents of the thread in view
+function extra(t) {      // spare room under the lists belongs to the helpers of the thread in view
   const box = $('extra'), l = t && view === 'live' && !phone.matches ? helping(t) : [], free = $('board').clientHeight - $('rows').offsetHeight - $('rest').offsetHeight - 10, u = Math.max(1, Math.min(innerWidth / 1920, 2)), ok = l.length && free >= 46 * u + l.length * 36 * u;
   const size = ok ? Math.min(innerHeight < 900 ? 42 : 52 * u, Math.floor((free - 46 * u) / l.length)) : 0, key = ok ? JSON.stringify([t.name, l, size]) : ''; if (key === helpKey) return; helpKey = key; if (!ok) return box.replaceChildren();
   box.style.setProperty('--helper', size + 'px');
-  box.replaceChildren(el('div', 'bar', null, el('b', '', 'Sub-agents at work'), el('span', '', t.name)), ...l.map(h => { const e = el('div', 'helper', null, el('span', '', null, mark(h.tool), el('span', 'clip', h.job || 'Job not told')), el('span', '', null, el('span', 'clip', h.model || '?')), el('span', '', null, el('span', 'clip', h.doing || 'Step not told')), el('span', 'where', null, el('span', 'clip', h.areas?.length ? h.areas.join(', ') : ''))); hint(e, [h.job, h.doing].filter(Boolean).join(' / ')); return e; }));
+  box.replaceChildren(el('div', 'bar', null, el('b', '', 'Helpers at work'), el('span', '', t.name)), ...l.map(h => { const e = el('div', 'helper', null, el('span', '', null, mark(h.tool), el('span', 'clip', h.job || 'Job not told')), el('span', '', null, el('span', 'clip', h.model || '?')), el('span', '', null, el('span', 'clip', h.doing || 'Step not told')), el('span', 'where', null, el('span', 'clip', h.areas?.length ? h.areas.join(', ') : ''))); hint(e, [h.job, h.doing].filter(Boolean).join(' / ')); return e; }));
 }
 
 /* ---- the panel ---- */
@@ -257,24 +279,24 @@ function shot(t) {
   const l = t ? ordered(t) : [], m = l.find(x => x.src === chosen) || l.at(-1) || null, at = l.indexOf(m), key = m ? t.id + ' ' + m.src : t ? 'none' : ''; large = m;
   if (key !== picKey) { picKey = key; $('picture').disabled = !m; $('picture').setAttribute('aria-label', m ? 'See it large: ' + say(m.label || t.name) : 'No picture'); $('picture').replaceChildren(m ? show(m, true) : el('span', '', t ? t.shots.length ? 'The picture did not open' : 'No picture yet' : '')); }
   document.querySelector('.shot').classList.toggle('empty', !m); document.querySelector('.shot').classList.toggle('bare', !t);
-  const s = m && (t.seen !== null || t.sec !== null) && m.at !== null ? Math.max(0, age(t)) - Math.min(0, m.at) * 60 : null; put($('age'), s === null ? '' : ago(s)); put($('what'), m?.label || '');
+  const s = m && (t.seen !== null || t.sec !== null) && m.at !== null ? Math.max(0, age(t)) - Math.min(0, m.at) * 60 : null; put($('age'), t?.old || s === null ? '' : ago(s)); put($('what'), m?.label || '');
   $('caption').hidden = !m; $('older').hidden = $('newer').hidden = l.length < 2; $('older').disabled = at < 1; $('newer').disabled = at >= l.length - 1;
 }
 function detail(t) {
   const box = $('detail'); if (!t) { if (drawn) { drawn = ''; box.replaceChildren(); } return; }
   const k = kind(t), s = since(t, t.since), working = helping(t).length, key = JSON.stringify([t, k, seenWord(t), s === null ? null : span(s)]); if (key === drawn) return; const same = box.dataset.id === t.id, at = box.scrollTop; drawn = key; box.dataset.id = t.id;
   const part = (title, ...kids) => el('section', '', null, el('h3', '', title), ...kids), out = [];
-  const head = t.old ? 'Old report' : t.helpers === null ? 'Helpers unknown' : !working ? 'No sub-agent at work' : unverified(t) ? many(working, 'sub-agent') + ' in its last report' : many(working, 'sub-agent') + (working === 1 ? ' is' : ' are') + ' working on this';
-  const field = (label, value) => el('span', '', null, el('small', '', label), el('b', '', value || 'Unreported'));
+  const head = t.old ? 'Old report' : t.helpers === null ? 'Helpers unknown' : !working ? 'No helper at work' : unverified(t) ? many(working, 'helper') + ' in its last report' : many(working, 'helper') + (working === 1 ? ' is' : ' are') + ' working on this';
+  const field = (label, value) => watching && !value ? null : el('span', '', null, el('small', '', label), el('b', '', value || 'Unreported'));
   out.push(el('div', 'identity', null, field('Project', t.project), field('Feature', t.feature),
     field('Platform', t.tool), field('Model', t.model)));
-  out.push(el('div', 'd-top', null, el('b', '', head), el('small', '', age(t) === null || age(t) < -90 ? 'Report ' + seenWord(t) : 'Last report ' + seenWord(t))));
+  out.push(el('div', 'd-top', null, watching && !t.old && !t.helpers ? null : el('b', '', head), t.old ? null : el('small', '', age(t) === null || age(t) < -90 ? 'Report ' + seenWord(t) : 'Last report ' + seenWord(t))));
   if (k === 'asks' || k === 'stuck') out.push(el('div', 'd-you on' + (k === 'stuck' ? ' stuck' : ''), null, el('h3', '', 'For you'), el('p', '', todo(t)), t.question?.options.length ? el('div', 'd-opts', null, ...t.question.options.map(o => el('span', 'opt', o))) : null, t.question ? el('small', '', 'Reply in the original conversation.') : null));
   else out.push(el('div', 'd-you', t.old ? 'Updates paused until Swarm Cam reconnects.' : k === 'unknown' ? 'Status unknown' : k === 'stall' ? 'No report for ' + span(age(t)) + '. Look if it still works' : 'Nothing for you to do right now'));
-  out.push(part(t.old ? 'Last known activity' : k === 'done' ? 'What it did last:' : 'The job right now:', el('p', '', t.doing || 'Not told'), s === null ? null : el('small', '', {works: 'Working for ', stall: 'Working for ', asks: 'Waiting for ', stuck: 'Stuck for ', done: 'Done for ', unknown: 'In this state for '}[k] + span(s) + '.')));
+  if (!watching || t.doing) out.push(part(t.old ? 'Last known activity' : k === 'done' ? 'What it did last:' : 'The job right now:', el('p', '', t.doing || 'Not told'), s === null ? null : el('small', '', {works: 'Working for ', stall: 'Working for ', asks: 'Waiting for ', stuck: 'Stuck for ', done: 'Done for ', unknown: 'In this state for '}[k] + span(s) + '.')));
   if (t.next?.length) out.push(part('Next:', el('ol', '', null, ...t.next.map(x => el('li', '', null, el('span', '', x))))));
   if (t.said) out.push(part('What you asked for:', el('p', '', t.said)));
-  if (t.helpers?.length) out.push(part('Sub-agents:', el('ul', '', null, ...[...t.helpers].sort((a, b) => (b.state === 'working') - (a.state === 'working')).map(h => el('li', 'd-helper', null, mark(h.tool), el('span', '', h.job || 'Job not told'), el('em', h.state, {working: 'Working', asks: 'Asks', stuck: 'Stuck', done: 'Done', unknown: 'Unknown'}[h.state]), h.doing || h.model ? el('small', '', [h.doing, h.model].filter(Boolean).join(' / ')) : null)))));
+  if (t.helpers?.length) out.push(part('Helpers:', el('ul', '', null, ...[...t.helpers].sort((a, b) => (b.state === 'working') - (a.state === 'working')).map(h => el('li', 'd-helper', null, mark(h.tool), el('span', '', h.job || 'Job not told'), el('em', h.state, {working: 'Working', asks: 'Asks', stuck: 'Stuck', done: 'Done', unknown: 'Unknown'}[h.state]), h.doing || h.model ? el('small', '', [h.doing, h.model].filter(Boolean).join(' / ')) : null)))));
   if (t.areas?.length) out.push(part('Works in:', el('div', 'd-tags', null, ...t.areas.map(a => el('span', '', a)))));
   const other = t.makes.filter(m => !t.shots.some(x => x.src === m.src)); if (other.length) out.push(part('Also made:', el('ul', '', null, ...other.map(m => el('li', '', (m.label || 'No name') + ' (' + m.kind + ')')))));
   const about = [t.type, t.stack].filter(Boolean); out.push(el('section', 'd-foot', null, el('b', '', t.project || 'No project'), about.length ? el('span', '', about.join(' / ')) : null, el('span', '', watching ? t.id.startsWith('manual/') ? 'Manual report' : 'Detected on this computer' : 'Thread ' + t.id)));
@@ -287,7 +309,11 @@ $('board').addEventListener('pointermove', e => { if (e.pointerType === 'mouse')
 function later() { clearTimeout(wait); wait = setTimeout(render, 60); }
 function busy() { const t = performance.now(); if (t - moved < 1500 && $('board').matches(':hover')) { held ||= t; if (t - held < 12000) return true; } held = 0; return false; }
 function render() {
+  expireFailures();
   const l = order(live()), d = done(), ids = new Set(threads.map(t => t.id));
+  body.classList.toggle('manual-empty', !watching && !sample && !!feed && !feed.off && !threads.length);
+  body.classList.toggle('no-next', watching && !l.some(t=>t.next?.length));
+  body.classList.toggle('no-helpers', watching && !l.some(t=>t.helpers?.length));
   top(); alertBar();
   body.classList.toggle('done-only', view === 'done'); $('tab-live').setAttribute('aria-pressed', String(view === 'live')); $('tab-done').setAttribute('aria-pressed', String(view === 'done'));
   layout(l, d);
@@ -297,6 +323,7 @@ function render() {
   settle($('rest'), d.length ? [restHead, ...d.map(restRow)] : []);
   const none = view === 'live' ? !l.length : !d.length, off = feed?.off === true; $('none').hidden = !none;
   $('start-empty').hidden = watching || sample || !feed || off || threads.length > 0 || view !== 'live';
+  $('try-example').hidden = $('start-empty').hidden;
   if (none) { put($('none').firstChild, !feed ? 'Reading the reports' : off ? 'The reports cannot be read' : view === 'done' ? 'Nothing is done yet' : d.length ? 'All threads are done' : 'No reports yet'); put($('none').querySelector('p'), !feed || off ? '' : view === 'done' ? 'A thread comes here when its report says done.' : d.length ? 'Choose Done to see the finished work.' : 'When an agent writes its first report, its thread shows up here.'); }
   for (const b of document.querySelectorAll('.head [data-sort]')) { const on = sort?.by === b.dataset.sort; b.setAttribute('aria-pressed', String(on)); if (on) b.dataset.dir = sort.way > 0 ? 'up' : 'down'; else delete b.dataset.dir; }
   panel();
@@ -305,10 +332,10 @@ function draw(next) {
   const f = next && typeof next === 'object' ? next : {}, ids = new Set(), l = [];
   for (const x of Array.isArray(f.threads) ? f.threads.slice(0, 200) : []) { const t = clean(x); if (t && !ids.has(t.id)) { ids.add(t.id); l.push(t); } }
   const take = () => {
-    const first = !threads.length;
+    const first = !threads.length, lost = f.stopped && !feed?.stopped;
     feed = {sample:f.sample === true, off:f.off === true, stopped:f.stopped === true};
     threads = l;
-    if (watching && (first || automaticTab || f.stopped)) {
+    if (watching && (first || automaticTab || lost)) {
       automaticTab = Boolean(l.length && !live().length);
       view = automaticTab ? 'done' : 'live';
     }
@@ -380,14 +407,15 @@ render();
 if (!sample) {
   $('setup-studio').href = 'package/studio.html' + (watching ? '?live' : '');
   for (const id of ['overview', 'setup-overview']) $(id).href = 'package/overview.html' + (watching ? '?live' : '');
-  for (const id of ['switch', 'setup-switch']) { $(id).href = 'index.html'; put($(id), 'Example'); }
+  for (const id of watching ? ['switch'] : ['switch', 'setup-switch']) { $(id).href = 'index.html'; put($(id), 'Example'); }
   $('threads').href = 'package/projects.html' + (watching ? '?live' : '');
   $('launch').hidden = watching;
+  $('one-line').hidden = !watching;
   if (watching) $('stream').href = 'package/desk.html?live';
 } else {
   $('switch').href = 'index.html' + CCWorkspace.mine;
   if (!CCWorkspace.local) put($('switch'), 'My reports');
-  else { $('setup-switch').href = 'index.html?live'; put($('setup-switch'), 'My agents'); }
+
   $('stream').href = 'package/desk.html?sample';
 }
 $('workspace').onclick = () => { put($('copied'), ''); $('setup').showModal(); };

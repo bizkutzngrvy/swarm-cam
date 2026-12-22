@@ -1,5 +1,6 @@
 'use strict';
 const el = id => document.getElementById(id);
+const loopback = location.protocol === 'http:' && ['127.0.0.1','localhost'].includes(location.hostname);
 const watching = Boolean(window.CCWorkspace?.live);
 if (watching) {
   document.querySelector('.mast a[href="#setup"]').href = '../index.html?live#setup';
@@ -11,17 +12,17 @@ if (watching) {
     else continue;
     a.href = url.href;
   }
-} else if (!window.CCReader && location.hostname === '127.0.0.1') {
+} else if (!window.CCWorkspace && loopback) {
   for (const a of document.querySelectorAll('a[href="package/overview.html"]')) {
     a.href = 'package/overview.html?live';
     if (!a.closest('#access')) a.textContent = 'My agents';
   }
 }
 // The local program serves the application and guides, not root repository files.
-if (location.hostname === '127.0.0.1') {
+if (loopback) {
   for (const a of document.querySelectorAll('footer a[href$=".md"]')) a.remove();
 }
-const personal = Boolean(window.CCReader);
+const personal = Boolean(window.CCWorkspace);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const workspace = el('open').href;
 const base = new URL('.',el('open').href);
@@ -94,8 +95,7 @@ function channel(name, tasks) {
       const poster = CCPreviews.media([source.owner]).find(m=>/^(sample|board)\/pictures\/[\w-]+\.jpg$/.test(m.src));
       if (poster) picture.poster = new URL(poster.src,base).href;
     } else picture.alt = source.label || name;
-    picture.onerror = () => picture.replaceWith(fallback);
-    CCPreviews.load(picture,source.src,base);
+    CCPreviews.loadWithRetry(picture,source.src,fallback,()=>setPlaying(playing),base);
     frame.append(picture);
   } else frame.append(fallback);
   const owner = source?.owner || tasks[0];
@@ -111,7 +111,8 @@ function channel(name, tasks) {
   if (owner.feature) details.append(fact('Feature',owner.feature));
   details.append(fact('Thread',owner.title));
   const origin = part('span',null,'byline');
-  origin.append(fact('Platform',owner.tool),fact('Model',owner.model));
+  if (owner.tool) origin.append(fact('Platform',owner.tool));
+  if (owner.model) origin.append(fact('Model',owner.model));
   details.append(origin);
   if (personal) {
     details.append(CCPreviews.ageLabel(owner));
@@ -166,6 +167,9 @@ function draw() {
   links.forEach((link,i)=>{ if (wall.children[i]!==link) wall.insertBefore(link,wall.children[i] || null); });
   if (selected) [...wall.children].find(a=>a.querySelector('.caption strong')?.textContent===selected)?.focus({preventScroll:true});
   el('none').hidden = watching || rows.length !== 0;
+  for (const selector of ['.tools .actions','.report','#numbers','.goto.phone']) {
+    document.querySelector(selector).hidden = !rows.length;
+  }
   el('hint').textContent = !visible.length && rows.length ? 'No matches. Choose All or change a filter.' :
     'Select a project to see its threads and questions.';
   setPlaying(playing);

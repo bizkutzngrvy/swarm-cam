@@ -428,7 +428,7 @@
      must still sit in that folder. One of the three folders, then a plain file name: a letter or digit first, then
      letters, digits, dots, dashes and underscores, at most 80 in all, with a picture or clip ending, no "..". */
   var AIRPIC = /^(pictures|sample\/pictures|board\/pictures)\/([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/;
-  var AIREND = /\.(png|jpe?g|gif|webp|svg|webm|mp4)$/i;
+  var AIREND = /\.(png|jpe?g|gif|webp|webm|mp4)$/i;
   function airPicture(v) {
     var m = typeof v === 'string' ? AIRPIC.exec(v) : null;
     if (!m || !AIREND.test(m[2]) || v.indexOf('..') >= 0) return null;
@@ -774,7 +774,7 @@
     var t = { id: P('id', id), project: project, title: P('title', id), tool: P('tool', id), model: P('model', id), state: state,
       said: P('said', id), doing: P('doing', id), seen_at: ago(1), since_min: 581273, question: null, helpers: [],
       areas: [P('area', id)], next: [P('next', id), '581274'],
-      makes: [{ id: P('make', id), kind: 'picture', src: 'sample/pictures/' + P('picture', id) + '.svg', label: P('label', id), at_min: -46219 }] };
+      makes: [{ id: P('make', id), kind: 'picture', src: 'sample/pictures/' + P('picture', id) + '.png', label: P('label', id), at_min: -46219 }] };
     for (var k in more) t[k] = more[k];
     return t;
   }

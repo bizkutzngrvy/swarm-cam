@@ -1,14 +1,14 @@
 # Layout studio
 
-Start Swarm Cam (see the [first-time guide](start.md)) or open `index.html` directly, then select **Layout studio**. On a narrow screen, find it under **Set up with AI**. Use **Example** to try views with the fictional builds, or switch to your live board or **My projects** for your own work. The studio checks for changes every three seconds while open.
+Start Swarm Cam (see the [first-time guide](start.md)) or open `index.html` directly, then select **Layout studio**. On the board, choose **More** to find it. Use **Example** to try views with the fictional builds, or switch to **My agents** (live) or **My reports** for your own work. The studio checks for changes every three seconds while open.
 
 ## Try a layout
 
-Pick a thumbnail or use the previous and next buttons. On a phone, swipe the thumbnail row. When a thumbnail has focus, use the left and right arrow keys. Choose **Open board** to hide the controls. Choose **Edit layout** or press Escape to bring them back.
+Pick a thumbnail or use the previous and next buttons. On a phone, swipe the thumbnail row. When a thumbnail has focus, use the left and right arrow keys. Choose **Full screen** to hide the controls. Choose **Edit layout** or press Escape to bring them back.
 
 | View | Try it | Importable preset |
 | --- | --- | --- |
-| Focus | Switch projects using the strip. In the example, Gemini in Gemini CLI made the dam preview while GPT in Codex asks about the server tick rate in another thread. | [Night shift](../package/layouts/focus.json) |
+| Focus | Switch projects using the strip. In the example, Gemini in Gemini CLI made the dam preview while GPT in Codex asks which sky to keep in another thread. | [Night shift](../package/layouts/focus.json) |
 | Project wall | Pick two, three, or four columns. Narrow screens fit fewer columns. Open a picture to inspect its thread. | [Mission control](../package/layouts/wall.json) |
 | Compare | Pick two different files. To compare takes of one feature, keep both with distinct labels. A clip and its poster can show the same scene. | [Review desk](../package/layouts/compare.json) |
 | Decisions | Click a question to inspect the task. Answer in the original tool. The adjacent image may come from another thread, so check its caption. | [Decision inbox](../package/layouts/queue.json) |
