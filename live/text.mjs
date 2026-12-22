@@ -12,18 +12,24 @@ const SECRETS = [
 ];
 // A value: in quotes as a whole (also when the end is missing), else up to the next space. A mark that ends a sentence stays.
 const VALUE = String.raw`(?:"[^"\n]*(?:"|$)|'[^'\n]*(?:'|$)|\u201c[^\u201d\n]*(?:\u201d|$)|\x60[^\x60\n]*(?:\x60|$)|\([^)\n]*(?:\)|$)|\[hidden\]|[^\s"',;)\]}]*[^\s"',;)\]}?!.:])`;
-const WORDS = String.raw`(?:pass(?:words?|wd|phrase|code)?|pwd?|pin|secrets?|tokens?|cookie|credentials?|api[ _-]?key|access[ _-]?key|private[ _-]?key|session[ _-]?(?:id|key)|dsn)`;
+const LABELS = String.raw`pass(?:words?|wds?|phrases?|codes?)|pwds?|pw|pins?|secrets?|tokens?|cookies?|credentials?|(?:api|access|private)[ _-]?keys?|session[ _-]?(?:id|key)s?|dsn`;
+const WORDS = `(?:pass|${LABELS})`;                // "pass" alone is an everyday word: "the first pass is done"
+const LABEL = String.raw`\b(?:[A-Za-z0-9]+[_-])*(?:${LABELS})(?:[_-][A-Za-z0-9]+)*["'\x60]?`;
+const QUOTED = String.raw`(?:\\"(?:[^"\\]|\\[^"]){0,300}\\"|"+(?:[^"\\]|\\.){1,300}"+|'(?:[^'\\]|\\.){1,300}'|\u201c[^\u201d]{0,300}\u201d|\x60[^\x60]{1,300}\x60)`;
+// Up to the end of the sentence or the next comma, and past a comma when a word with a digit follows.
+const PHRASE = String.raw`(?:(?![.!?]+(?:\s|$))[^\n,;])+(?:(?:[,;]\s*(?:(?:and|or)\s+)?|\s+(?:and|or)\s+)(?=[^\s,;]*\d)[^\s,;?!]+)*`;
 // "password: hunter2", "API_KEY=abc", "the token is abc 123". The word stays, the value goes.
 const NAMED = [
   // In quotes, however it is said and written: it goes as one unit, with the line ends and the marks in it.
-  new RegExp(String.raw`(\b(?:[A-Za-z0-9]+[_-])*${WORDS}(?:[_-][A-Za-z0-9]+)*(?:\\?["'\x60])?\s*(?:(?:=>|:=|=|:|[-\u2013]|is|was|of|to\s+be|to\s+use)\s*){0,3}(?<=[\s=:>\u2013-]))(?:\\"(?:[^"\\]|\\[^"]){0,300}\\"|"+(?:[^"\\]|\\.){1,300}"+|'(?:[^'\\]|\\.){1,300}'|\u201c[^\u201d]{0,300}\u201d|\x60[^\x60]{1,300}\x60)`, 'gis'),
-  new RegExp(String.raw`(<([\w-]*${WORDS}[\w-]*)>)[^<]+(?=<\/\2>)`, 'gi'),
-  /(\b(?:password|passcode|passphrase|passwd|pwd?)s?:\s+)(?!["'\x60\u201c(]|\[hidden\])(?:(?![.!?]+(?:\s|$))[^\n,;])+/gi,
+  new RegExp(String.raw`(\b(?:[A-Za-z0-9]+[_-])*${WORDS}(?:[_-][A-Za-z0-9]+)*(?:\\?["'\x60])?\s*(?:(?:=>|:=|=|:|[-\u2013]|is|are|was|were|of|to\s+be|to\s+use)\s*){0,3}(?<=[\s=:>\u2013-]))${QUOTED}(?:\s*(?:,|/|&|and|or)\s*${QUOTED}(?!\s*:))*`, 'gis'),
+  new RegExp(String.raw`(${LABEL}(?:\s*(?::=|=>|=|:))\s+)(?!["'\x60\u201c(\s]|\[hidden\])${PHRASE}`, 'gi'),
+  new RegExp(String.raw`(${LABEL}\s+(?:is|are|was|were)(?:\s*:)?\s+)(?!\s|\[hidden\])${PHRASE}`, 'gi'),
+  /(\bpass\s+(?:is|was)\s+)(?=[^\s,;]*\d)(?=[^\s,;]*[A-Za-z])[^\s,;?!]+/gi,
   new RegExp(String.raw`(--?(?:[A-Za-z0-9]+[_-])*(?:${WORDS}|auth)(?:[_-][A-Za-z0-9]+)*(?:\s*=\s*|\s+))${VALUE}`, 'gi'),
-  new RegExp(String.raw`(\b(?:[A-Za-z0-9]+[_-])*${WORDS}(?:[_-][A-Za-z0-9]+)*["']?\s*(?:=|:)\s*)${VALUE}`, 'gi'),
-  /(\b(?:password|passcode|passphrase|pin|secret|token|api[ _-]?key)\s+(?:is|was)\s+)(?!\[hidden\])(?:(?![.!?]+(?:\s|$))[^\n,;])+/gi,
+  new RegExp(String.raw`(\b(?:[A-Za-z0-9]+[_-])*${WORDS}(?:[_-][A-Za-z0-9]+)*["'\x60]?\s*(?:=|:)\s*)${VALUE}`, 'gi'),
   /(\b(?:password|passcode|passphrase|pin|secret|token|api[ _-]?key)\s+(?:[-\u2013]\s+)?)(?=[^\s?!,;]*\d)[^\s?!,;]+/gi,
 ];
+const IN_TAG = new RegExp(String.raw`(<([\w-]*${WORDS}[\w-]*)>)[^<]+(?=<\/\2>)`, 'gi');
 // NAME=value and "--host db.internal": what a setting is called may be seen, what it holds may not.
 const SETTINGS = [
   new RegExp(String.raw`((?<![\w<>!=+*/-])[A-Za-z_][\w.-]*=)(?![=>])${VALUE}`, 'g'),
@@ -73,12 +79,19 @@ function maskCommands(text) {
 }
 
 const CODE_LINE = /^\s*(?:(?:export\s+)?(?:const|let|var)\s+[\w${},\s[\]]+=|import\s.+\sfrom\s+["']|import\s*\{|#include\s*<|(?:async\s+)?function\s+\w+\s*\(|def\s+\w+\s*\(|(?:SELECT\s.+\sFROM|INSERT\s+INTO|UPDATE\s+\S+\s+SET|DELETE\s+FROM|(?:CREATE|DROP|ALTER)\s+(?:TABLE|DATABASE))\s)|[;{]\s*$|=>|\(\)\s*[;{]/;
-/** What stands between two ` marks: one word such as a file name stays, a command or a piece of code does not. */
+const PROGRAMS = /^(?:adb|apt|apt-get|awk|aws|bash|blender|brew|bun|cargo|cat|cd|chmod|chown|claude|cmake|codex|cp|curl|deno|docker|dotnet|echo|ffmpeg|find|flutter|gcloud|gem|gh|git|go|gradle|grep|head|heroku|java|kill|kubectl|ls|make|mkdir|mv|mvn|mysql|node|npm|npx|open|perl|php|pip3?|pnpm|poetry|psql|pytest|python3?|rm|rmdir|rsync|ruby|scp|sed|sh|sleep|source|ssh|sudo|swift|systemctl|tail|tar|terraform|touch|tsc|uv|uvx|vercel|wget|wrangler|xargs|yarn|zsh)[ \t]/;
+const CODE_WORD = /^(?:(?:if|for|while|switch|return|catch)\s*\(|(?:const|var|export|import|function|async|await|def|typeof|elif|struct|enum|void|int)\s|(?:SELECT|INSERT|UPDATE|DELETE|CREATE|DROP|ALTER)\s)/;
+const PLAIN = /^(?:(?:\(?[\p{L}\p{N}\p{Emoji_Presentation}][\p{L}\p{M}\p{N}\p{Emoji_Presentation}\ufe0f_.'\u2019+#@-]*[,:!?)]*|[&\u2013-])(?: +|$))+$/u;
+/** What stands between two ` marks: a file name and plain words stay, a command or a piece of code does not. */
 function inline(code) {
-  const c = code.trim();
+  const c = code.trim(), path = AT_ROOT.test(c);
   if (/^(?:export\s+)?[A-Za-z_][\w.-]*=\S+$/.test(c)) return c;      // a setting: its value is hidden with the others
-  if (maskCommands(c) !== c || commandStart(c)) return 'a command';
-  return /^[\p{L}\p{N}_.@/+#:~\\-]+$/u.test(c) ? c : 'some code';
+  if (maskCommands(c) !== c || commandStart(c) || PROGRAMS.test(c)) return 'a command';
+  if (path && /\s/.test(c)) {                     // a folder or file with a space in its name, or a program and what it is told
+    const last = baseName(c);
+    return /\s[/~-]/.test(c) || PROGRAMS.test(last) || /\s/.test(last) && !/\.\w{1,5}$/.test(last) ? 'a command' : shortPath(c);
+  }
+  return /^[\p{L}\p{N}_.@/+#:~\\-]+$/u.test(c) || PLAIN.test(c) && !CODE_WORD.test(c) ? c : 'some code';
 }
 
 /** Text without its blocks of code. A block leaves a mark, so that a message that ends in one is known. */
@@ -86,6 +99,19 @@ const BLOCK = '\ue000';
 export function withoutBlocks(text) {
   return String(text).replace(/(^|\n)[ \t>]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ \t>]*\2[`~]*[ \t]*(?=\n|$)|$)/g, `$1${BLOCK}`)
     .replace(/```[\s\S]*?(?:```|$)/g, BLOCK);
+}
+
+const PASTED = /`<\/?[\w-]+[^<>`\n]{0,300}>`|<(\/?)(?:pasted[\w-]*|quote|blockquote|document)\b[^<>]{0,300}>/gi;
+/** Text without the words of others: pasted parts and quotes. A part that has only one of its two ends in view goes as well. */
+export function withoutQuotes(text) {
+  let out = '', at = 0, deep = 0;
+  for (const m of text.matchAll(PASTED)) {
+    if (m[1] === undefined || m[1] === '' && /\/>$/.test(m[0])) continue;      // a tag that is only talked about, or an empty one
+    if (!m[1]) { if (!deep++) out += text.slice(at, m.index) + '\n'; continue; }
+    if (deep) deep--; else out = '';
+    at = m.index + m[0].length;
+  }
+  return (deep ? out : out + text.slice(at)).replace(/^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)*>.*$/gm, '');
 }
 
 const VERBS = /^(?:add|use|make|check|remove|support|fix|try|run|pass|set|why|what|when|how|the|does|do|should|can|is|it|implement|document|rename|change|handle|allow|drop|test|show|explain|please|help|let|i|we|a|an|and)$/i;
@@ -112,11 +138,21 @@ function looksRandom(word) {
   return kinds > 1 && word.split(/[-_=+]/).some(p => p.length >= 16 && /\d/.test(p) && /[A-Za-z]/.test(p));
 }
 
+/** Text without the marks of HTML and Markdown. They may stand between the name of a secret and its value. ` stays for now. */
+const unmark = text => text
+  .replace(/<\/?[A-Za-z][^<>\n]{0,300}>/g, ' ')
+  .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
+  .replace(/(?<=[A-Z])\\(?=_[A-Z])/g, '')
+  .replace(/\*\*|~~(?=\S)|(?<=\S)~~|(?<!\w)__(?=\S)|(?<=\S)__(?!\w)/g, '')
+  .replace(/(?<![\w*/\\.])\*([^\s*](?:[^*\n]{0,200}[^\s*])?)\*(?![\w*/\\.])/g, '$1')
+  .replace(/(?<![\w/\\.])_([^\s_](?:[^\n]{0,80}?[^\s_])?)_(?![\w/\\.])/g, '$1');
+
 const ADDRESS = /\b(?!file:)[a-z][a-z0-9+.-]*:\/\/([^\s/?#)"'>\]]+)[^\s)"'>\]]*/gi;
 export function hideSecrets(text) {
   // A web address keeps its site name. The rest of it can carry a key.
   let s = String(text).replace(ADDRESS, (all, host) => host.split('@').pop().replace(/[?!.,;:]+$/, '') + (/[?!.,;:]+$/.exec(all)?.[0] ?? ''));
   for (const r of SECRETS) s = s.replace(r, HIDDEN);
+  s = unmark(s.replace(IN_TAG, (_, name) => name + HIDDEN));
   for (const r of NAMED) s = s.replace(r, (_, name) => name + HIDDEN);
   return s.replace(EMAIL, HIDDEN).replace(LONG, w => (looksRandom(w) ? HIDDEN : w));
 }
@@ -135,6 +171,16 @@ function shortPath(path) {
   return baseName(clean) || 'a folder';
 }
 
+const ROOT = String.raw`(?:file:\/\/|[A-Za-z]:[\\/]|\\\\|~[\\/]|\/(?=[^/\s"'\x60]+\/|\/))`;
+const AT_ROOT = new RegExp('^' + ROOT);
+const QUOTED_PATHS = [['"', '"'], ["'", "'(?!\\w)"], ['\u201c', '\u201d'], ['\u2018', '\u2019(?!\\w)']].map(([from, to]) => new RegExp(`${from}(${ROOT}(?:(?!${to})[^\\n])*)(?:(${to})|$)`, 'gim'));
+/** A path in quotes is one unit, and so is one with "\ " in it. The spaces in its folders do not end it. */
+function wholePaths(text) {
+  let s = text;
+  for (const r of QUOTED_PATHS) s = s.replace(r, (all, path, end) => all[0] + shortPath(path) + (end ?? ''));
+  return s.replace(/(?<![\w.~/\\-])(?:~|\/[^\s\\"'`<>|;,()\]/]+)?\/(?:\\[^\w\n]|[^\s\\"'`<>|;,()\]])+/g, path => (/\\[^\w\n]/.test(path) ? shortPath(path.replace(/\\(.)/g, '$1')) : path));
+}
+
 export function hidePaths(text) {
   let s = String(text);
   if (HOME.length > 3) {
@@ -143,10 +189,11 @@ export function hidePaths(text) {
   }
   return s
     .replace(/\bfile:\/\/\/?\S+/gi, m => shortPath(m.replace(/^file:\/\//i, '')))
+    .replace(/(?<![A-Za-z0-9])[A-Za-z]:\\+(?:[^\\/:*?"'`<>|\n]{1,120}\\+)+[^\s"'`<>|)\],;\\]*/g, shortPath)
     .replace(/(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s"'`<>|)\],;]*/g, shortPath)
     .replace(/(?:\/Users|\/home|\/Volumes|\/private|\/tmp|\/var|(?<=(?:^|\s)-{1,2}[A-Za-z][\w-]*)~)\/[^\s"'`<>|)\],;?]*[^\s"'`<>|)\],;?.!:]/g, shortPath)
     .replace(/\\\\[^\s"'`<>|)\],;]+/g, shortPath)
-    .replace(/(?<![A-Za-z0-9_.~/-])~[\\/][^\s"'`<>|)\],;]*/g, shortPath)
+    .replace(/(?<![A-Za-z0-9_.~/-])~(?!\/\.(?:claude|codex)(?![\w./\\-]))[\\/][^\s"'`<>|)\],;]*/g, shortPath)
     .replace(/(?<![A-Za-z0-9_.~/-])\/(?:[^\s"'`<>|)\],;/]+\/)+[^\s"'`<>|)\],;]*/g, shortPath)
     .replace(/(?<![\w./-])(?:[\w.-]+\/)+([\w.-]+\.[A-Za-z][A-Za-z0-9]{0,4})(?![\w/])/g, '$1')
     .replace(/(?<![A-Za-z0-9_.~/-])\/(?:Users|home|root|tmp|var|etc|opt|private|Volumes|mnt)\b/g, 'a folder')
@@ -165,33 +212,36 @@ export function cut(text, max) {
 
 const READ = 4000;                                // no line on the page needs more
 /** The boards ask again every few seconds about words that did not change. */
-function remember(work) {
+export function remember(work, most = 400) {
   const was = new Map();
   return (text, max) => {
     const key = max + ':' + text;
     if (was.has(key)) return was.get(key);
     const out = work(text, max);
-    if (was.size >= 400) was.delete(was.keys().next().value);
+    if (was.size >= most) was.delete(was.keys().next().value);
     was.set(key, out);
     return out;
   };
+}
+
+function pass(text, commands) {
+  let s = hideSecrets(withoutQuotes(withoutBlocks(text))).split('\n').map(l => (CODE_LINE.test(l) ? 'some code' : l)).join('\n');
+  s = wholePaths(s).replace(/`([^`\n]+)`/g, (_, code) => inline(code));
+  s = (commands ? maskCommands(s) : s).replace(/\b(I|you|we|please) a command\b/gi, '$1 run a command').replace(/(\bsome code)(?:\s+some code)+/g, '$1');
+  for (const r of SETTINGS) s = s.replace(r, (_, name) => name + HIDDEN);
+  return hidePaths(s)
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ue000\ufeff]+/g, ' ')
+    .replace(/__(?=\S)|(?<=\S)__|`/g, '')
+    .replace(/(^|\s)#{1,6}\s+/g, '$1')
+    .replace(/\s+/g, ' ').trim();
 }
 
 /** One line of safe text, or null. `commands`: whether words that read like a command inside a sentence go away too. */
 export function clean(text, max = 160, commands = true) {
   if (typeof text !== 'string') return null;
   let s = text.length > READ ? text.slice(0, READ).replace(/\S+$/, '') : text;
-  s = hideSecrets(withoutBlocks(s)).split('\n').map(l => (CODE_LINE.test(l) ? 'some code' : l)).join('\n')
-    .replace(/`([^`\n]+)`/g, (_, code) => inline(code))
-    .replace(/<\/?[A-Za-z][^<>\n]{0,300}>/g, ' ')
-    .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1');
-  s = (commands ? maskCommands(s) : s).replace(/\b(I|you|we|please) a command\b/gi, '$1 run a command').replace(/(\bsome code)(?:\s+some code)+/g, '$1');
-  for (const r of SETTINGS) s = s.replace(r, (_, name) => name + HIDDEN);
-  s = hidePaths(s)
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ue000\ufeff]+/g, ' ')
-    .replace(/\*\*|__(?=\S)|(?<=\S)__|`/g, '')
-    .replace(/(^|\s)#{1,6}\s+/g, '$1')
-    .replace(/\s+/g, ' ').trim();
+  // Again until nothing changes: what one round takes away can uncover something.
+  for (let i = 0, was = null; i < 4 && s !== was; i++) s = pass(was = s, commands);
   s = s.toWellFormed ? s.toWellFormed() : s;
   return s ? cut(s, max) : null;
 }
@@ -228,7 +278,7 @@ const EMPTY = /\b(?:a command|some code|run|execute|then|and|or|now|please)\b|\[
 /** The name that a tool keeps for a session, made safe, or null when it is a command or a piece of code. */
 export const title = remember((text, max = 160) => {
   if (typeof text !== 'string') return null;
-  const s = withoutBlocks(text).trim();
+  const s = withoutQuotes(withoutBlocks(text)).trim();
   if (commandStart(s.split('\n')[0])) return null;
   const out = clean(s, max, false);
   return out && /[\p{L}\p{N}]/u.test(out.replace(EMPTY, '')) ? out : null;
@@ -247,12 +297,11 @@ export function firstName(names, typed) {
   return null;
 }
 
-const PASTED = /<(pasted[\w-]*|quote|blockquote|document)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi;
 /** The question at the very end of a message, or null when it does not end in one. Code and pasted words do not count. */
 export const endingQuestion = remember(text => {
   if (typeof text !== 'string' || !text.trim()) return null;
   // Secrets go before the text is taken apart. One that runs over a line end would leave a half.
-  const own = hideSecrets(withoutBlocks(text).replace(PASTED, '\n').replace(/^[ \t]*>.*$/gm, '').slice(-6000)).replaceAll(BLOCK, '\n\n').slice(-READ).trim();
+  const own = hideSecrets(withoutQuotes(withoutBlocks(text)).slice(-6000)).replaceAll(BLOCK, '\n\n').slice(-READ).trim();
   const last = own.split(/\n\s*\n|\n(?=\s*(?:[-*#]|\d+[.)])\s)/).filter(p => p.trim()).pop() ?? '';
   if (!/[?\uff1f\u061f][\s)\]"'*_\u201d\u2019\u00bb]*$/.test(last.replace(/`[^`\n]*`/g, 'x'))) return null;
   const line = clean(last.replace(/^\s*(?:[-*]|\d+[.)])\s+/, ''), READ);

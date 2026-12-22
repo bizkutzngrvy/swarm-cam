@@ -145,7 +145,7 @@ test('a question keeps its sense and loses its commands', () => {
     ['May I git push origin TESTBRANCH before the review?', 'May I run a command before the review?'],
     ['Should I run git commit -m "fix Acme and Bob" && git push, or wait for you?', 'Should I run a command, or wait for you?'],
     ['Should I run deployctl push --prod acme to finish?', 'Should I run a command to finish?'],
-    ['Is `blue elephant` the right value here?', 'Is some code the right value here?'],
+    ['Is `blue elephant` the right value here?', 'Is blue elephant the right value here?'],
     ['Is `const TEST_FILE = 5;` the right value here?', 'Is some code the right value here?'],
     ['Is `player.js` the right file for this one?', 'Is player.js the right file for this one?'],
     ['```\nconst a = 1;\n\nconst TEST_FILE = 5;\n```\nIs this the value that you wanted?', 'Is this the value that you wanted?'],

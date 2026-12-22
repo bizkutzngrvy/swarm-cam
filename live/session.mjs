@@ -1,6 +1,6 @@
 // What one record says: is a turn running, did it end, does it ask. Both readers feed this.
 import { own } from './tail.mjs';
-import { clean, endingQuestion, fileName, modelName, prompt, withoutBlocks } from './text.mjs';
+import { clean, endingQuestion, fileName, modelName, prompt, withoutBlocks, withoutQuotes } from './text.mjs';
 
 export const MINUTE = 60000, FRESH = 20 * MINUTE, DAY = 24 * 60 * MINUTE;
 const PICTURE_END = /\.(?:png|jpe?g|webp|gif|webm|mp4)(?![A-Za-z0-9])/gi;
@@ -53,7 +53,7 @@ export class Track {
   /** What is known now, to be put back when a newer reading finds nothing at all. */
   keep() { const was = { ...this }; return () => Object.assign(this, was); }
 
-  says(text) { this.last = own(withoutBlocks(text.slice(-60000)).slice(-6000)); }
+  says(text) { this.last = own(withoutQuotes(withoutBlocks(text.slice(-60000))).slice(-6000)); }
 
   touch(t) { if (t && t > (this.activity ?? 0)) this.activity = t; }
 

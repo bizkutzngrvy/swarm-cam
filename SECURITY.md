@@ -25,7 +25,7 @@ On your local board, Swarm Cam displays:
 
 **Names and questions can still say private things.** A session name, a helper's job, or an agent's question can repeat your words, a client, or an amount of money. Keep the board off camera, and use Stream desk for an audience.
 
-Swarm Cam looks for these in names and questions and hides them before anything reaches the page:
+Swarm Cam looks for these in names and questions and hides the ones it recognizes. This is a safety net, not a guarantee:
 
 - Code blocks, pasted or quoted blocks, and commands it recognizes
 - Known key formats, long random strings, private keys, and email addresses
@@ -42,6 +42,8 @@ It does **not** hide:
 - Phone numbers, card numbers, IP addresses, and server names
 - File names, site names, and short folder names such as `clients/acme`
 - A secret with no label ("use bluebird as the login"), or one labeled in another language
+- A secret with other words between its label and its value ("the API key for the shop is ..."), or one in a table
+- Some folder names, when a path has spaces and no quotes
 - Anything visible inside a picture, or stored in its hidden details
 
 ## What never leaves your computer

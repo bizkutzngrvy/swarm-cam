@@ -73,7 +73,7 @@ Open [Stream desk](../package/desk.html) from Swarm Cam. Keep the desk on your p
 3. Press **Review for air**. Read every word and watch the entire clip. Cancel to remove anything sensitive. Press **Show on air** to send that exact approved copy to the audience window. Later changes require a new review and release.
 4. Capture only the audience window in your streaming software. Press **Clear now** to go blank immediately, or **Take a break** to show "Back in a moment". Closing the desk also clears the audience window. Hide the capture source first when you need an instant cut.
 
-Stream desk accepts JPG, PNG, WebP, MP4, or WebM up to 64 MB and sends pixels up to 1920 by 1080 with no audio. Any text baked into the image itself will be visible. Keep the desk and audience window open in the same Chromium browser.
+Stream desk accepts JPG, PNG, WebP, MP4, or WebM up to 64 MB and sends pixels up to 1920 by 1080 with no audio. Any text baked into the image itself will be visible. Keep the desk and audience window open in the same Chromium browser. Keep the audience window visible: if it is minimized or covered for several minutes, the browser may slow it down and it shows "Back in a moment". If the desk itself freezes, **Clear now** cannot answer, so hide the capture source in OBS.
 
 ## Finish a session
 
