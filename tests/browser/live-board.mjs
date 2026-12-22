@@ -12,10 +12,20 @@ const row = {id:'x',project:'Birdhouse',tool:'Codex',title:'Landing',state:'work
 const source = (tool,found) => ({tool,found,state:found?'ok':'none',note:found?'':'Looked in '+(tool==='Codex'?'.codex/sessions':'.claude/projects')+'.'});
 const feed = (threads=[],claude=0,codex=0) => ({live:true,at:new Date().toISOString(),version:'0.1.0',threads,
   sources:[source('Claude Code',claude),source('Codex',codex)]});
+let run = 1, manualTitle = 'Manual', manualAsk = false;
 let current = feed(), stopped = false, manual = false, calls = 0;
 const requests = [], errors = [];
 const server = createServer((req,res)=>{
-  const name = new URL(req.url,'http://localhost').pathname.slice(1);
+  let name = new URL(req.url,'http://localhost').pathname.slice(1);
+  // The sandbox is redirected to an address valid for only one run.
+  if (name==='package/reader/reader.html') {
+    res.writeHead(302,{Location:'/frame/'+run+req.url,'Cache-Control':'no-store'});
+    return res.end();
+  }
+  if (name.startsWith('frame/')) {
+    if (!name.startsWith('frame/'+run+'/')) { res.writeHead(403); return res.end(); }
+    name=name.slice(('frame/'+run+'/').length);
+  }
   if (name==='live/feed.json') {
     calls++;
     res.writeHead(stopped?503:200,{'content-type':'application/json'});
@@ -23,8 +33,12 @@ const server = createServer((req,res)=>{
     return setTimeout(()=>res.end(result), calls===1 ? 750 : 150);
   }
   res.setHeader('content-type',types[name.split('.').pop()]||'text/plain');
-  if (name==='package/board/agents.js') return res.end(manual?'CC.agents(["manual.js"]);':'CC.agents([]);');
-  if (name==='package/board/manual.js') return res.end('CC.thread('+JSON.stringify({...row,title:'Manual',project:'Garden',tool:'Other'})+');');
+  if (name==='live/pictures/0123456789abcdef.gif') {
+    res.setHeader('content-type','image/gif');
+    return res.end(Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64'));
+  }
+  if (name==='package/board/agents.js') return res.end(manual?'CC.agents(["manual.js","broken.js"]);':'CC.agents([]);');
+  if (name==='package/board/manual.js') return res.end('CC.thread('+JSON.stringify({...row,title:manualTitle,project:'Garden',tool:'Other',question:manualAsk?{text:'Keep the garden?'}:null})+');');
   const path = name===picture?'package/sample/pictures/cloud-climb.jpg':name;
   if (/^package\/sample\/pictures\/layout-(?:focus|wall|lanes|queue|compare)\.jpg$/.test(name)) return res.end(readFileSync(new URL(name,root)));
   if (/^(?:package\/)?(?:reader\/)?[a-z-]+\.(?:js|css|svg|html)$/.test(path)||name===picture) {
@@ -49,9 +63,17 @@ try {
   await page.goto(base+'index.html?live',{waitUntil:'domcontentloaded'});
   await status('Looking'); await capture('looking');
   await status('No sessions'); await capture('empty');
-  assert.match(await page.innerText('#detection'),/\.claude\/projects.*\.codex\/sessions/s);
+  assert.match(await page.innerText('#detection'),/Claude Code and Codex on this computer/);
+  assert.doesNotMatch(await page.innerText('#detection'),/\.claude|\.codex/);
+  await page.getByRole('link',{name:'Add another tool'}).click();
+  await page.waitForSelector('#setup[open]');
+  await page.click('#dismiss');
+  assert.equal(await page.getByRole('link',{name:'See the example'}).evaluate(a=>a.href),base+'index.html');
   assert.match(await page.innerText('#detection'),/Start a/);
   assert.equal(await page.innerText('#source'),'My agents');
+  await page.click('#workspace');
+  assert.equal(await page.getByRole('link',{name:'Manual reports'}).evaluate(a=>a.href),base+'index.html?mine');
+  await page.click('#dismiss');
   const bad = ['live/pictures/a.jpg','live/pictures/0123456789abcdef.svg','live/pictures/0123456789abcdef.jpg?x',
     '../'+picture,'board/pictures/bad.jpg','sample/pictures/bad.jpg','https://invalid.test/track.jpg'];
   current = feed([{...row,said:'hidden data',helpers:[{}],next:['ok',false],doing:'<b>literal</b>',
@@ -60,14 +82,17 @@ try {
   assert.match(await page.innerText('#detection'),/Claude Code.*none|No Claude Code/i);
   assert.match(await page.innerText('#detail'),/<b>literal<\/b>/);
   assert.doesNotMatch(await page.innerText('#detail'),/hidden data|\bok\b/);
-  assert.equal(await page.innerText('.agents b'),'?');
+  assert.equal(await page.textContent('.agents b'),'');
+  assert.doesNotMatch(await page.innerText('main'),/Unreported|Not told|Helpers unknown/);
   await page.waitForFunction(()=>document.querySelector('#picture img')?.naturalWidth);
   assert.equal(await page.locator('#picture img').evaluate(e=>e.src),base+picture);
   await capture('partial');
   assert.equal(await page.evaluate(p=>CCReader.clean.picture(p),picture),null);
-  assert.equal(await page.innerText('#systems b'),'ChatGPT');
+  assert.equal(await page.innerText('#systems b'),'Codex');
   assert.ok(await page.evaluate(()=>{
     const clean=CCReader.clean;
+    const files=['board/pictures/a.gif','board/pictures/b.svg'].map(src=>({src}));
+    if(clean.picture(files[1].src) || CCPreviews.media([{makes:files}]).map(m=>m.src).join()!==files[0].src) return false;
     const path='live/pictures/0123456789abcdef.';
     return ['png','jpg','jpeg','webp','gif','webm','mp4'].every(ext=>{
       const src=path+ext;
@@ -75,6 +100,9 @@ try {
         clean.thread({id:'item',makes:[{src}]}).makes===null;
     });
   }));
+  const gif='live/pictures/0123456789abcdef.gif';
+  current=feed([{...row,makes:[{src:gif,kind:'picture'}]}],0,1);
+  await page.waitForFunction(()=>document.querySelector('#picture img')?.src.startsWith('data:image/png'));
   current = feed([row,{...row,id:'two',project:'Snow',title:'Night',tool:'Claude Code',makes:[],state:'asks',question:{text:'Ready?'}}],1,1);
   manual=true;
   await rows(3); await status('Found 2'); await capture('found');
@@ -82,15 +110,29 @@ try {
   assert.match(await page.innerText('#rows'),/Manual/);
   assert.equal(await page.locator('.row img').count(),1);
   assert.equal(await page.innerText('#a-todo'),'Ready?');
-  assert.ok(calls>=3 && calls<=5);
+  assert.match(await page.innerText('#systems'),/Claude Code\s+1 waiting/);
+  assert.ok(calls>=3 && calls<=6);
+  manualAsk=true;
   stopped=true;
-  await status('stopped');await capture('stopped');
-  assert.equal(await page.locator('.row.old').count(),3);
-  assert.equal(await page.locator('#alert:visible').count(),0);
+  await status('stopped');
+  await page.waitForFunction(()=>document.querySelector('#a-todo').textContent==='Keep the garden?');
+  await capture('stopped');
+  assert.equal(await page.locator('.row.old').count(),2);
+  assert.doesNotMatch((await page.locator('.row.old').allInnerTexts()).join(' '),/seen just now/);
+  assert.match(await page.innerText('#news'),/broken.js/);
+  assert.equal(await page.locator('#alert:visible').count(),1);
+  manualAsk=false;
+  run++;
+  manualTitle='Garden after restart';
   stopped=false; current.sources[0]={tool:'Claude Code',state:'error',found:0,note:'Cannot read projects.'};
   current.threads=[row];
   await status('Cannot read projects');await rows(2);
   assert.equal(await page.locator('.row.old').count(),0);
+  await page.getByText(manualTitle,{exact:true}).first().waitFor();
+  // A restart between polls still changes the frame address.
+  run++;
+  manualTitle='Garden after quick restart';
+  await page.getByText(manualTitle,{exact:true}).first().waitFor({timeout:14000});
   await page.click('#overview');await page.waitForSelector('.channel img');
   assert.ok(page.url().includes('?live'));
   assert.equal(await page.getByRole('link',{name:'Example',exact:true}).evaluate(a=>a.href),base+'index.html');
@@ -104,6 +146,10 @@ try {
   await page.click('#studio');await page.waitForSelector('#scene img');
   assert.match(await page.innerText('#scene'),/Birdhouse/);
   await capture('live-studio');
+  await page.fill('#name','My live layout');
+  await page.click('#save');
+  assert.ok(await page.evaluate(()=>localStorage.getItem('swarmcam.studio.v1:/package/studio.html:live')?.includes('My live layout') &&
+    !localStorage.getItem('swarmcam.studio.v1:/package/studio.html:local')));
   await page.click('#home');await rows(2);
   manual=false;
   current=feed([{...row,state:'done'}],0,1);
@@ -123,7 +169,7 @@ try {
   await page.locator('.row .label').first().focus();await page.keyboard.press('ArrowDown');
   assert.ok(await page.locator('.row .label').nth(1).evaluate(e=>e===document.activeElement));
   assert.ok(requests.every(url=>url.startsWith(base)||url.startsWith('data:')));
-  assert.ok(!requests.some(url=>url.includes('bad.jpg')||url.includes('/sample/')&&!url.includes('/pictures/layout-')||url.includes('/live/pictures/')&&url!==base+picture));
+  assert.ok(!requests.some(url=>url.includes('bad.jpg')||url.includes('/sample/')&&!url.includes('/pictures/layout-')||url.includes('/live/pictures/')&&url!==base+picture&&url!==base+gif));
   assert.deepEqual(errors,[]);
   console.log('PASS looking, empty, partial, both, manual, stopped, recovery, tool error, strict fields, wall, threads, studio, 60 rows');
 } finally {await browser.close();server.close();}

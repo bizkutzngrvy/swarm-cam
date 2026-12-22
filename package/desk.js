@@ -5,7 +5,7 @@
   const selected = new Map();
   const allowed = /^pictures\/[A-Za-z0-9_-]{1,72}\.(jpg|jpeg|png|webp|mp4|webm)$/i;
   let threads = [], sample = false, reader, issue = false;
-  let audience, key, port, pulse, id = 0, last = 0, unlocked;
+  let audience, key, port, pulse, id = 0, current, unlocked;
   let media = null, pending = null, live = null, loading = 0, previous;
   let paused = false, busy = false, drawing = false;
   const warn = text => { $('warning').textContent = text; };
@@ -21,6 +21,7 @@
     $('lamp').textContent = !port ? 'Off air' : busy ? 'Updating' : paused ? 'Break' : live ? 'On air' : 'Blank';
   }
   function cancel() {
+    pending?.still?.close();
     pending = null;
     dialog.close();
     $('proof').replaceChildren();
@@ -47,9 +48,9 @@
     $('program').textContent = 'Nothing released.';
     cancel();
   }
-  function stop(note) {
+  function stop(note, blank = false) {
     clearInterval(pulse);
-    port?.postMessage({kind:'end'});
+    port?.postMessage({kind:'end',blank});
     port?.close();
     port = key = null;
     unlocked?.();
@@ -73,16 +74,20 @@
   function pixels(item) {
     const c = item.canvas;
     c.getContext('2d').drawImage(item.node, 0, 0, c.width, c.height);
-    const monitor = $('program').querySelector('canvas');
-    monitor?.getContext('2d').drawImage(c, 0, 0, monitor.width, monitor.height);
     return c.transferToImageBitmap();
+  }
+  function monitor(image) {
+    const monitor = $('program').querySelector('canvas');
+    monitor?.getContext('2d').drawImage(image, 0, 0, monitor.width, monitor.height);
   }
   function animate(item, version) {
     item.node.requestVideoFrameCallback(() => {
       if (!port || id !== version || !live) return;
+      if (!current()) return disconnect();
       if (!drawing) {
         try {
           const image = pixels(item);
+          monitor(image);
           port.postMessage({kind:'frame', id, image}, [image]);
           drawing = true;
         } catch { cut(); warn('Video stopped. Check the file and review it again.'); return; }
@@ -90,14 +95,19 @@
       animate(item, version);
     });
   }
+  function disconnect(event) {
+    if (port || key) stop('Disconnected. Open the audience window again.', !!event || current() === null);
+  }
+  document.addEventListener('freeze', disconnect);
+  document.addEventListener('resume', disconnect);
   function receive({data}) {
+    if (!port || !current(data === 'here')) return disconnect();
     if (data === 'gone') return stop('Audience window closed. Open a new one to continue.');
     if (data === 'failed') {
       cut();
       warn('This browser could not display the preview. Try a still.');
       return;
     }
-    if (data === 'here') last = Date.now();
     if (data?.painted === id) drawing = false;
     if (data?.seen === id) {
       busy = false;
@@ -108,10 +118,10 @@
   }
   window.addEventListener('message', event => {
     if (!key || event.source !== audience || event.data?.ready !== key || event.ports.length !== 1) return;
+    if (!current()) return disconnect();
     key = null;
     port = event.ports[0];
     port.onmessage = receive;
-    last = Date.now();
     port.postMessage({kind:'beat'});
     cut();
   });
@@ -123,9 +133,9 @@
     if (!audience) return stop('Allow a pop-up for the audience window, then try again.');
     buttons();
     $('status').textContent = 'Opening a blank audience window...';
-    last = Date.now();
+    current = AirHeartbeat();
     pulse = setInterval(() => {
-      if (audience.closed || Date.now() - last > 6000) return stop('Disconnected. Open the audience window again.');
+      if (audience.closed || !current()) return disconnect();
       port?.postMessage({kind:'beat'});
     }, 1500);
   }
@@ -223,7 +233,7 @@
     $('empty').hidden = false;
     $('legacy').hidden = !previous;
     $('remove').hidden = true;
-    $('filename').textContent = 'Local files only. Up to 64 MiB.';
+    $('filename').textContent = 'Local files only. Up to 64 MB.';
     $('file').value = '';
     changed();
   }
@@ -235,8 +245,8 @@
     removeMedia();
     warn('');
     const token = loading;
-    if (!/\.(jpe?g|png|webp|mp4|webm)$/i.test(file.name) || file.size > 64 * 1024 * 1024)
-      return warn('Choose a JPG, PNG, WebP, MP4 or WebM file up to 64 MiB.');
+    if (!/\.(jpe?g|png|webp|mp4|webm)$/i.test(file.name) || file.size > 64_000_000)
+      return warn('Choose a JPG, PNG, WebP, MP4 or WebM file up to 64 MB.');
     const movie = /\.(mp4|webm)$/i.test(file.name);
     const node = document.createElement(movie ? 'video' : 'img');
     let url;
@@ -286,25 +296,49 @@
       const words = AirCopy.compose({sample, selected:[...selected.values()], behind:$('behind').checked,
         answer:$('answer').value, order:$('order').value});
       if (!words && !media) return;
-      pending = Object.freeze({words, media});
+      $('release').disabled = true;
+      const still = media && !media.movie ? pixels(media) : null;
+      const review = pending = Object.freeze({words, media, still});
       $('words').textContent = words;
       if (media) {
-        const preview = media.node.cloneNode();
-        if (media.movie) preview.controls = preview.muted = preview.playsInline = preview.loop = preview.autoplay = true;
-        $('proof').replaceChildren(preview);
+        // Require a paint opportunity after the review has actual pixels.
+        // A cancelled or superseded review cannot unlock a later one.
+        const ready = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (pending === review && dialog.open) $('release').disabled = false;
+        }));
+        if (still) {
+          const preview = document.createElement('canvas');
+          preview.width = still.width;
+          preview.height = still.height;
+          preview.getContext('2d').drawImage(still, 0, 0);
+          $('proof').replaceChildren(preview);
+          ready();
+        } else {
+          const clip = media.node.cloneNode();
+          clip.controls = clip.muted = clip.playsInline = clip.loop = clip.autoplay = true;
+          clip.onloadeddata = ready;
+          clip.onerror = () => {
+            if (pending !== review) return;
+            cancel();
+            warn('Could not load this clip for review. Choose another file.');
+          };
+          $('proof').replaceChildren(clip);
+        }
       }
       $('stop').hidden = !live && !paused;
-      $('release').disabled = false;
+      $('release').disabled = !!media;
       dialog.showModal();
       $('cancel').focus();
-    } catch (e) { warn(e.message); }
+    } catch (e) { cancel(); warn(e.message); }
   };
   $('stop').onclick = () => cut();
   $('cancel').onclick = cancel;
   dialog.oncancel = cancel;
   $('release').onclick = event => {
-    if (!event.isTrusted || !port || !pending || !dialog.open || busy) return;
+    if (!event.isTrusted || !port || !pending || !dialog.open || busy || $('release').disabled) return;
+    if (!current()) return disconnect();
     const snapshot = pending;
+    pending = null; // transfer ownership of the reviewed bitmap before closing the dialog
     resetProgram();
     live = snapshot;
     busy = true;
@@ -317,7 +351,8 @@
       $('program').prepend(thumb);
     }
     try {
-      const image = item ? pixels(item) : null;
+      const image = snapshot.still || (item ? pixels(item) : null);
+      if (image) monitor(image);
       port.postMessage({kind:'show', id:++id, words, movie:!!item?.movie, image}, image ? [image] : []);
       if (item?.movie) {
         drawing = true;

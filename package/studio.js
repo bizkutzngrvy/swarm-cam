@@ -3,7 +3,7 @@ const el = id => document.getElementById(id);
 const options = new URLSearchParams(location.search);
 const watching = CCWorkspace.live;
 const sample = options.has('sample');
-const storage = 'swarmcam.studio.v1:' + location.pathname + (sample ? ':example' : ':local');
+const storage = 'swarmcam.studio.v1:' + location.pathname + (sample ? ':example' : watching ? ':live' : ':local');
 const views = [
   ['focus','Focus','Watch one build and switch projects without leaving the board.'],
   ['wall','Project wall','See the newest preview from every project.'],
@@ -139,7 +139,7 @@ el('file').onchange=async e=>{
 };
 function expand(value) {
   document.body.classList.toggle('expanded',value);
-  el('expand').textContent=value ? 'Edit layout' : 'Open board \u2197';
+  el('expand').textContent=value ? 'Edit layout' : 'Full screen';
   if(value) window.scrollTo(0,0);
 }
 el('expand').onclick=()=>expand(!document.body.classList.contains('expanded'));

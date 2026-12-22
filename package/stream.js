@@ -8,10 +8,11 @@
   const {port1, port2} = new MessageChannel();
   const desk = window.opener;
   window.opener = null;
-  let canvas, movie, last = Date.now(), revision = 0, stopped = false;
+  const current = AirHeartbeat();
+  let canvas, movie, revision = 0, stopped = false;
   function clear() {
     if (movie) {
-      for (const track of movie.srcObject.getTracks()) track.stop();
+      for (const track of movie.srcObject?.getTracks() || []) track.stop();
       movie.srcObject = null;
     }
     movie = canvas = null;
@@ -24,10 +25,11 @@
     title.textContent = 'Back in a moment';
     surface.append(title);
   }
-  function closeLine() {
+  function closeLine(blank = false) {
     if (stopped) return;
     stopped = true;
-    pause();
+    if (blank) clear();
+    else if (surface.firstChild) pause();
     port1.close();
   }
   function paint(image) {
@@ -77,9 +79,10 @@
   }
   port1.onmessage = ({data}) => {
     if (stopped || !data) return;
-    if (data.kind === 'end' || Date.now() - last > 6000) return closeLine();
+    if (data.kind === 'clear' && Number.isSafeInteger(data.id) && data.id > revision) clear();
+    const valid = current(data.kind === 'beat');
+    if (!valid || data.kind === 'end') return closeLine(valid === null || data.blank);
     if (data.kind === 'beat') {
-      last = Date.now();
       port1.postMessage('here');
     } else if (data.kind === 'frame') {
       if (revision === data.id) paint(data.image);
@@ -91,6 +94,12 @@
     }
   };
   window.addEventListener('pagehide', () => { port1.postMessage('gone'); closeLine(); });
-  setInterval(() => { if (Date.now() - last > 6000) closeLine(); }, 400);
+  document.addEventListener('freeze', () => closeLine(true));
+  document.addEventListener('resume', () => closeLine(true));
+  setInterval(() => {
+    if (stopped) return;
+    const valid = current();
+    if (!valid) closeLine(valid === null);
+  }, 400);
   desk.postMessage({ready:key}, '*', [port2]);
 })();

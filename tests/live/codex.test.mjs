@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { MIN, SLASH_HOME, WIN_HOME, codex, uuid, world, x } from './make.mjs';
+import { report } from '../../live/start.mjs';
+import { MIN, SLASH_HOME, WIN_HOME, c, claude, codex, uuid, world, x } from './make.mjs';
 
 const n = Date.now();
 const one = async (t, list, o) => {
@@ -78,4 +80,68 @@ test('bad lines, a half line, odd payloads, Windows folders', async t => {
     ...begin, x.item(n - MIN, { type: 'FileChange', changes: { [WIN_HOME + '\\kites\\Red Kite\\sky.js']: { type: 'update' } } })], { end: '{"timestamp":"' });
   const r = (await w.read()).threads[0];
   assert.deepEqual([r.project, r.state, r.doing], ['Red Kite', 'working', 'Editing sky.js']);
+});
+
+test('a name from the list of threads is cleaned as well', async t => {
+  const w = world(t), dir = w.project('kite'), names = ['Use password="blue elephant" for testing', 'git push origin TESTBRANCH'];
+  const ids = names.map(() => codex(w, dir, [...begin, x.end(n - MIN, 'Ok.')]).id);
+  w.file(path.join(w.codex, 'session_index.jsonl'), ids.map((id, i) => JSON.stringify({ id, thread_name: names[i] })).join('\n') + '\n');
+  const feed = await w.read();
+  assert.deepEqual(feed.threads.map(x => x.title).sort(), ['Make a kite game', 'Use password=[hidden] for testing']);
+  assert.ok(!/elephant|TESTBRANCH/.test(JSON.stringify(feed)));
+});
+
+test('the list of threads is not read through a link', { skip: process.platform === 'win32' }, async t => {
+  const w = world(t), s = codex(w, w.project('kite'), [...begin, x.end(n - MIN, 'Ok.')]);
+  const out = w.file(path.join(w.dir, 'list.jsonl'), JSON.stringify({ id: s.id, thread_name: 'LINKED-WORDS' }) + '\n');
+  fs.symlinkSync(out, path.join(w.codex, 'session_index.jsonl'));
+  assert.equal((await w.read()).threads[0].title, 'Make a kite game');
+});
+
+test('an error after a question or an answer is an error', async t => {
+  const limit = { message: 'x', codex_error_info: 'usage_limit_exceeded' }, error = x.row('event_msg', n - 2 * MIN, { type: 'error', message: 'stream lost' });
+  const ask = x.call(n - 5 * MIN, 'request_user_input', { questions: [{ id: 'a', question: 'Day or night?', options: [] }] }, 'q');
+  const state = async (...list) => { const r = (await one(t, [...begin, ...list])).t; return [r.state, r.doing]; };
+  assert.deepEqual(await state(ask, x.end(n - MIN, null, limit)), ['stuck', 'Stopped by a usage limit']);
+  assert.deepEqual(await state(ask, error), ['stuck', 'Stopped: the connection was lost']);
+  assert.deepEqual(await state(x.row('event_msg', n - 5 * MIN, { type: 'agent_message', message: 'Shall I go on?' }), error, x.end(n - MIN, 'Shall I go on?')), ['stuck', 'Stopped: the connection was lost']);
+  assert.deepEqual(await state(error, x.abort(n - MIN, 'interrupted')), ['stuck', 'Stopped: the connection was lost']);
+  assert.deepEqual(await state(error, x.row('event_msg', n - MIN, { type: 'agent_message', message: 'It works again.' }), x.end(n - MIN, 'It works again.')), ['done', null]);
+});
+
+test('a record that is replaced leaves nothing behind', async t => {
+  const w = world(t), a = w.project('kite'), b = w.project('boat'), s = codex(w, a, [...begin, x.end(n - MIN, 'x'.repeat(5000))]);
+  let clock = n;
+  const f = w.feed({ now: () => clock });
+  assert.equal((await w.read(f)).threads[0].project, 'kite');
+  codex(w, b, [x.start(n - 9 * MIN), x.user(n - 9 * MIN, 'Make a boat'), x.end(n - MIN, 'Ok.')], { id: s.id });
+  clock += 3000;
+  assert.deepEqual((await w.read(f)).threads.map(x => [x.title, x.project, x.model]), [['Make a boat', 'boat', null]]);
+});
+
+test('many helpers do not hide their thread', async t => {
+  const w = world(t), dir = w.project('kite'), top = codex(w, dir, [...begin, x.end(n - 50 * MIN, 'Shall I go on with the kite now?')], { at: n - 50 * MIN });
+  const meta = { thread_source: 'subagent', parent_thread_id: top.id, source: { subagent: { thread_spawn: { parent_thread_id: top.id, depth: 1 } } } };
+  for (let i = 0; i < 410; i++) codex(w, dir, [x.start(n - 5 * MIN), x.end(n - MIN, 'Ok.')], { meta });
+  const feed = await w.read();
+  assert.deepEqual([feed.threads.length, feed.threads[0].state, feed.threads[0].helpers.length], [1, 'asks', 50]);
+});
+
+test('a real request is never taken for an errand', async t => {
+  const w = world(t), dir = w.project('kite');
+  codex(w, dir, [x.start(n - 9 * MIN), x.user(n - 9 * MIN, 'Create a title screen for my game'), x.end(n - MIN, 'Shall it be red or blue in the end?')]);
+  codex(w, dir, [x.start(n - 9 * MIN), x.user(n - 9 * MIN, 'Plan my trip'), x.end(n - 2 * MIN, 'Which city do you want to start in?')], { meta: { source: 'exec' } });
+  assert.deepEqual((await w.read()).threads.map(x => x.title), ['Create a title screen for my game', 'Plan my trip']);
+});
+
+test('found, shown and left out agree when both tools share the board', async t => {
+  const w = world(t), dir = w.project('kite');
+  for (let i = 0; i < 40; i++) {
+    codex(w, dir, [x.start(n - 90 * MIN), x.user(n - 90 * MIN, `Kite ${i}`), x.end(n - (2 * i + 1) * MIN, 'Ok.')]);
+    claude(w, dir, [c.user(n - 90 * MIN, `Boat ${i}`), c.say(n - (2 * i + 2) * MIN, 'Ok.')]);
+  }
+  const feed = await w.read(), out = report(feed).join('\n');
+  assert.deepEqual(feed.sources.map(s => [s.found, s.shown, feed.threads.filter(t => t.tool === s.tool).length]), [[40, 30, 30], [40, 30, 30]]);
+  for (const s of feed.sources) assert.equal(s.note, '40 sessions in the last 24 hours. 10 with older activity are not shown');
+  assert.match(out, /Codex: 40 sessions in the last 24 hours\. 10 with older activity are not shown\.\n {2}Shown: 30 done\./);
 });

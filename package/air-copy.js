@@ -6,14 +6,14 @@ const AirCopy = (() => {
       const words = ['Project: ' + t.project];
       if (behind) {
         for (const [label, value] of [['Feature', t.feature], ['Thread', t.title],
-          ['Platform', t.tool], ['Model', t.model], ['Last order', t.said]]) {
+          ['Platform', t.tool], ['Model', t.model], ['Last prompt', t.said]]) {
           if (value) words.push(label + ': ' + value);
         }
       }
       return words.join('\n');
     });
     if (behind && answer) cards.push('Answer: ' + answer);
-    if (behind && order) cards.push('New order: ' + order);
+    if (behind && order) cards.push('Next note: ' + order);
     if (!cards.length) return '';
     const text = (sample ? 'Example' : 'Project update') + '\n\n' + cards.join('\n\n');
     if (/[\u0000-\u0009\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(text))

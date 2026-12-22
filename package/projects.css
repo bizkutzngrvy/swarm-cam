@@ -56,7 +56,7 @@ select {width:155px}
 #list,#tasks {max-height:calc(100dvh - 234px);overflow:auto;scrollbar-width:thin}
 #list button,#tasks button {width:100%;border-bottom:1px solid var(--line);padding:15px var(--pad)}
 #list button {gap:14px;min-height:clamp(72px,calc((100dvh - 234px)/8),100px);padding-block:10px}
-#list img,#list video,.empty-pic {width:32%;aspect-ratio:16/10;object-fit:cover;flex:none}
+#list img,#list video,#list canvas,.empty-pic {width:32%;aspect-ratio:16/10;object-fit:cover;flex:none}
 .empty-pic {display:grid;place-items:center;background:var(--canvas);color:var(--muted)}
 strong {display:block;font-weight:600;letter-spacing:-.012em;line-height:1.25}
 small {display:block;margin-top:5px}
@@ -157,7 +157,7 @@ footer a {font:14px "Swarm Handheld",Arial,sans-serif;color:var(--ink);flex:none
   footer {flex-wrap:wrap}
   footer #summary {width:100%}
   footer .stream {display:block}
-  #list img,#list video,.empty-pic {width:57px}
+  #list img,#list video,#list canvas,.empty-pic {width:57px}
   #tasks button {padding-block:16px}
 }
 @media(max-width:365px) {

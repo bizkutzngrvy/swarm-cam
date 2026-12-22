@@ -43,7 +43,6 @@ Run the first row for every pull request, including documentation edits, plus ea
 | `package/desk.*`, `package/stream*`, `package/air-copy.js`, or `package/onair.js` | `air.mjs` and `projects.mjs` |
 | `package/studio.*` | `studio.mjs` |
 | `package/layouts/` | Import each changed preset in Layout studio by hand |
-| `demo.*` | `demo.mjs` |
 | `package/checks/`, `package/looks/`, `package/settings.js`, or `tests/browser/reference/` | `run_checks.mjs` |
 | `type.css`, `package/previews.js`, `package/reader/`, `package/sample/`, or `package/board/` | All browser suites |
 

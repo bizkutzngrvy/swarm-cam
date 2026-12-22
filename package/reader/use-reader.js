@@ -16,7 +16,7 @@
   var readerPath = readerScript && readerScript.src ? new URL('reader.html', readerScript.src).href : 'reader/reader.html';
   var STATES = ['working', 'asks', 'done', 'stuck', 'unknown'];
   var KINDS = ['picture', 'sound', 'video', 'site', '3d', 'file'];
-  var PICTURE = /^(board|sample)\/pictures\/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(png|jpe?g|gif|webp|svg|webm|mp4)$/i;
+  var PICTURE = /^(board|sample)\/pictures\/[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(png|jpe?g|gif|webp|webm|mp4)$/i;
 
   function text(v, max) { return typeof v === 'string' && v.trim() ? v.slice(0, max || 300) : null; }
   function num(v) { return typeof v === 'number' && isFinite(v) ? v : null; }
@@ -116,19 +116,10 @@
   function start(o) {
     var source = o.source === 'sample' ? 'sample' : 'board';
     var refresh = Math.max(1, Math.min(60, Math.round(num(o.refresh) || 3)));
-    var frame = document.createElement('iframe');
+    var frame, failures = 0;
+    var local = source === 'board' && location.protocol === 'http:' && location.hostname === '127.0.0.1';
     var good = new Map(), stopped = false, going = false, started = false, timer = null;
-    frame.hidden = true;
-    frame.title = 'Board reader';
-    frame.setAttribute('aria-hidden', 'true');
-    /* From disk, Chromium keeps two files apart already (other browsers not tried), and a sandbox would stop the frame from reading files.
-       From a web address, for example in a streaming program, the sandbox keeps the frame apart. */
-    if (location.protocol !== 'file:') frame.setAttribute('sandbox', 'allow-scripts');
-    frame.src = readerPath + '?source=' + source + '&refresh=' + refresh;
 
-    function apart() {
-      try { return !frame.contentDocument; } catch (e) { return true; }
-    }
     function problem(notes) { if (o.onproblem) o.onproblem(notes); }
 
     function off(note) {
@@ -136,14 +127,38 @@
       problem([note]);
       if (o.onfeed) o.onfeed({ sample: source === 'sample', loop_sec: 60, threads: [], events: [], off: true });
     }
-    /* The frame has loaded reader.html, and no board file yet. Check that it is apart, then say go. */
-    frame.addEventListener('load', function () {
-      if (stopped || going) return;
-      if (!apart()) return off('This browser does not keep the board apart from the page, so the board is off. Try Chrome.');
-      going = true;
-      frame.contentWindow.postMessage({ cc: 'go' }, '*');
-    });
-    timer = setTimeout(function () { if (!started && !stopped) off('The board reader did not start, so the board is off.'); }, 5000);
+    // A launcher restart retires the sandbox's redirected address. Ask
+    // for the original page again and check isolation before every reading.
+    // Keep the last good reports while replacing the frame.
+    function connect() {
+      if (stopped) return;
+      clearTimeout(timer);
+      if (frame) frame.remove();
+      going = started = false;
+      failures = 0;
+      var next = frame = document.createElement('iframe');
+      next.hidden = true;
+      next.title = 'Board reader';
+      next.setAttribute('aria-hidden', 'true');
+      // Chromium isolates local files already. Sandboxing those blocks disk reads.
+      if (location.protocol !== 'file:') next.setAttribute('sandbox', 'allow-scripts');
+      next.src = readerPath + '?source=' + source + '&refresh=' + refresh;
+      next.addEventListener('load', function () {
+        if (stopped || going || frame !== next) return;
+        var apart;
+        try { apart = !next.contentDocument; } catch (e) { apart = true; }
+        if (!apart) return off('This browser does not keep the board apart from the page, so the board is off. Try Chrome.');
+        going = true;
+        next.contentWindow.postMessage({ cc: 'go' }, '*');
+      });
+      timer = setTimeout(function () {
+        if (started || stopped || frame !== next) return;
+        if (!local) return off('The board reader did not start, so the board is off.');
+        problem(['Cannot read manual reports. Trying again.']);
+        connect();
+      }, 5000);
+      document.body.appendChild(next);
+    }
 
     function listen(e) {
       if (stopped || !going || (!started && e.data && e.data.cc !== 'started') || e.source !== frame.contentWindow || !e.data || typeof e.data !== 'object') return;
@@ -153,6 +168,7 @@
         out = feed(m.feed, true);
         if (!out) notes.push('The sample could not be read: ' + (text(m.error, 120) || 'no data'));
       } else if (source === 'board' && m.cc === 'board') {
+        failures = Array.isArray(m.agents) ? 0 : failures + 1;
         if (!Array.isArray(m.agents)) notes.push('board/agents.js: ' + (text(m.error, 120) || 'could not be read'));
         var listed = new Set(), threads = [], ids = new Set();
         (Array.isArray(m.files) ? m.files : []).slice(0, 100).forEach(function (x) {
@@ -176,6 +192,7 @@
       }
       problem(notes);
       if (out && o.onfeed) o.onfeed(out);
+      if (local && failures >= 2) connect();
     }
     function stop() {
       stopped = true;
@@ -184,8 +201,8 @@
       frame.remove();
     }
     window.addEventListener('message', listen);
-    document.body.appendChild(frame);
-    return { stop: stop, frame: frame };
+    connect();
+    return { stop: stop, get frame() { return frame; }, reconnect: function () { if (local) connect(); } };
   }
 
   window.CCReader = { start: start, clean: { liveThread: liveThread, livePicture: livePicture, thread: thread, feed: feed, picture: picture } };

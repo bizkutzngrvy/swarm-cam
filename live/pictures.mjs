@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { baseName, clean, isHome } from './text.mjs';
 import { MINUTE } from './session.mjs';
+import { openPlain, readSmall } from './tail.mjs';
 
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', webm: 'video/webm', mp4: 'video/mp4' };
 const EXT = /\.(png|jpe?g|webp|gif|webm|mp4)$/i;
@@ -14,39 +15,95 @@ const MOST = 8, SMALL = 200;
 const IMAGE_MAX = 40 << 20, CLIP_MAX = 150 << 20, TINY = 800, TINY_CLIP = 8 << 10;
 const DEPTH = 6, ENTRIES = 6000, SCAN_MS = 120;
 
-/** What a file truly is, from its first bytes: { ext, width, height } or null. */
-export function sniff(b) {
-  if (b.length < 16) return null;
-  if (b.readUInt32BE(0) === 0x89504e47 && b.length > 24) return { ext: 'png', width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
-  if (b.latin1Slice(0, 4) === 'GIF8') return { ext: 'gif', width: b.readUInt16LE(6), height: b.readUInt16LE(8) };
-  if (b.latin1Slice(0, 4) === 'RIFF' && b.latin1Slice(8, 12) === 'WEBP' && b.length >= 30) {
-    const kind = b.latin1Slice(12, 16);
-    if (kind === 'VP8X') return { ext: 'webp', width: 1 + b.readUIntLE(24, 3), height: 1 + b.readUIntLE(27, 3) };
-    if (kind === 'VP8L') { const n = b.readUInt32LE(21); return { ext: 'webp', width: 1 + (n & 0x3fff), height: 1 + ((n >> 14) & 0x3fff) }; }
-    if (kind === 'VP8 ') return { ext: 'webp', width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
+const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let i = 0; i < 8; i++) n = n & 1 ? (n >>> 1) ^ 0xedb88320 : n >>> 1; return n >>> 0; });
+const crc = b => { let c = ~0; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return ~c >>> 0; };
+const known = (ext, width = null, height = null) => (width === 0 || height === 0 ? null : { ext, width, height });
+
+/**
+ * What a file truly is: { ext, width, height } or null. The first bytes alone prove nothing, so the parts that every
+ * such file has are looked for too, up to the end for the kinds that have one. at(from, length) gives a piece of it.
+ */
+export function shape(size, at) {
+  const b = at(0, 64);
+  if (b.length < 32) return null;
+  const word = (from, to) => b.latin1Slice(from, to);
+  if (b.readUInt32BE(0) === 0x89504e47) {
+    if (b.readUInt32BE(4) !== 0x0d0a1a0a || b.readUInt32BE(8) !== 13 || word(12, 16) !== 'IHDR' || b.readUInt32BE(29) !== crc(b.subarray(12, 29))) return null;
+    if (at(Math.max(33, size - 4096), 4096).indexOf('IEND', 0, 'latin1') < 0) return null;           // still being written
+    return known('png', b.readUInt32BE(16), b.readUInt32BE(20));
+  }
+  if (/^GIF8[79]a$/.test(word(0, 6))) {
+    const first = 13 + (b[10] & 0x80 ? 3 << ((b[10] & 7) + 1) : 0);
+    return [0x21, 0x2c].includes(at(first, 1)[0]) ? known('gif', b.readUInt16LE(6), b.readUInt16LE(8)) : null;
+  }
+  if (word(0, 4) === 'RIFF' && word(8, 12) === 'WEBP') {
+    const all = b.readUInt32LE(4) + 8, part = b.readUInt32LE(16);
+    if (all > size + 1 || all < size - 1024 || part + 20 > size + 1) return null;
+    if (word(12, 16) === 'VP8X' && part === 10) return known('webp', 1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3));
+    if (word(12, 16) === 'VP8L' && b[20] === 0x2f) { const n = b.readUInt32LE(21); return known('webp', 1 + (n & 0x3fff), 1 + ((n >> 14) & 0x3fff)); }
+    if (word(12, 16) === 'VP8 ' && b.readUIntBE(23, 3) === 0x9d012a) return known('webp', b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff);
     return null;
   }
-  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) {
-    let i = 2;
-    while (i + 9 < b.length && b[i] === 0xff) {
-      const m = b[i + 1];
-      if (m === 0xff) { i++; continue; }
-      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { ext: 'jpg', width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
-      i += 2 + b.readUInt16BE(i + 2);
+  if (b.readUInt16BE(0) === 0xffd8) {
+    let found = null;
+    for (let i = 2, n = 0; n < 200; n++) {        // part by part, up to where the picture itself begins
+      const p = at(i, 20);
+      if (p.length < 12 || p[0] !== 0xff) return null;
+      if (p[1] === 0xff) { i++; continue; }
+      const long = p.readUInt16BE(2);
+      if (long < 2) return null;
+      if (p[1] === 0xda) return found;
+      if (p[1] >= 0xc0 && p[1] <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(p[1])) {
+        if (long !== 8 + 3 * p[9] || !p[9] || p[9] > 4 || ![8, 12].includes(p[4])) return null;
+        found = known('jpg', p.readUInt16BE(7), p.readUInt16BE(5));
+      } else if (!(p[1] >= 0xc4 && p[1] <= 0xfe)) return null;
+      i += 2 + long;
     }
-    return { ext: 'jpg', width: null, height: null };          // a long note before the size: not known, not small
+    return null;
   }
-  if (b.readUInt32BE(0) === 0x1a45dfa3) return { ext: 'webm', width: null, height: null };
-  if (b.latin1Slice(4, 8) === 'ftyp' && !/^(?:heic|heix|avif|mif1|M4A )/.test(b.latin1Slice(8, 12))) return { ext: 'mp4', width: null, height: null };
+  if (b.readUInt32BE(0) === 0x1a45dfa3) {         // the head names the kind of film, then the film itself begins
+    const wide = Math.clz32(b[4]) - 23;
+    if (wide < 1 || wide > 8) return null;
+    let long = b[4] & (0xff >> wide);
+    for (let i = 1; i < wide; i++) long = long * 256 + b[4 + i];
+    if (long > 4096) return null;
+    const head = at(4 + wide, long + 4);
+    return head.length === long + 4 && head.readUInt32BE(long) === 0x18538067 && head.subarray(0, long).indexOf(Buffer.from([0x42, 0x82, 0x84, 0x77, 0x65, 0x62, 0x6d])) >= 0 ? known('webm') : null;
+  }
+  if (word(4, 8) === 'ftyp') {
+    if (/^(?:heic|heix|hevc|mif1|msf1|avif|avis|M4A |M4B |M4P )/.test(word(8, 12))) return null;
+    for (let i = 0, n = 0; n < 60 && i + 8 <= size; n++) {        // box by box, until the one that lists the film
+      const p = at(i, 16);
+      if (p.length < 16 || !/^[A-Za-z0-9 ]{4}$/.test(p.latin1Slice(4, 8))) return null;
+      if (p.latin1Slice(4, 8) === 'moov') return known('mp4');
+      const long = p.readUInt32BE(0) === 1 ? Number(p.readBigUInt64BE(8)) : p.readUInt32BE(0);
+      if (long < 8) return null;
+      i += long;
+    }
+  }
   return null;
 }
+export const sniff = b => shape(b.length, (from, length) => b.subarray(from, from + length));
+const same = (p, st) => p.ino === st.ino && p.dev === st.dev && p.size === st.size && p.mtime === st.mtimeMs && p.changed === st.ctimeMs;
 
 const inside = (root, p) => { const r = path.relative(root, p); return r !== '' && !r.startsWith('..') && !path.isAbsolute(r); };
 /** Nothing hidden, no dependency folders: checked on the part below the project. */
 const allowed = (root, p) => path.relative(root, path.dirname(p)).split(path.sep).every(part => !part || !SKIP.test(part)) && !path.basename(p).startsWith('.');
 
+const real = p => { try { return fs.realpathSync(p); } catch { return null; } };
+/** A folder that holds many projects or a whole life. It is never searched. */
+const wide = p => p.split(path.sep).filter(Boolean).length < 2 || BROAD.test(path.basename(p)) || /^(?:\/Volumes\/[^/]+|\/private\/tmp|\/var\/tmp)$/.test(p);
+
 export class Projects {
-  constructor(home = os.homedir()) { this.home = home; this.known = new Map(); }
+  constructor(home = os.homedir()) {
+    this.home = home;
+    this.homes = [...new Set([path.resolve(home), real(home)].filter(Boolean).map(h => h.toLowerCase()))];
+    this.known = new Map();
+  }
+
+  isHome(p) { return isHome(p, this.home) || this.homes.includes(p.toLowerCase()); }
+  /** The home folder or a folder it lies in. */
+  holdsHome(p) { return this.isHome(p) || this.homes.some(h => h.startsWith(p.toLowerCase().replace(/[\\/]+$/, '') + path.sep)); }
 
   /** { name, root, broad } for a working folder. The git folder names the project, else the folder itself. */
   of(cwd, now = Date.now()) {
@@ -55,17 +112,19 @@ export class Projects {
     if (was && now - was.at < 5 * MINUTE) return was;
     const out = { name: null, root: null, broad: true, at: now };
     this.known.set(cwd, out);
-    if (isHome(cwd, this.home)) { out.name = 'Home folder'; out.root = this.real(cwd); return out; }
-    let top = path.isAbsolute(cwd) ? path.resolve(cwd) : null, name = baseName(cwd);
+    // Where the folder truly is comes first. Every rule below holds for that place and for the way it was written.
+    const given = path.isAbsolute(cwd) ? path.resolve(cwd) : null, actual = given && real(given);
+    if (isHome(cwd, this.home) || [given, actual].some(p => p && this.isHome(p))) { out.name = 'Home folder'; out.root = actual; return out; }
+    let top = actual ?? given, name = baseName(given ?? cwd);
     for (let d = top, i = 0; d && i < 40; i++) {
-      if (isHome(d, this.home) || d === path.dirname(d)) break;
+      if (this.holdsHome(d) || d === path.dirname(d)) break;
       let st = null;
       try { st = fs.lstatSync(path.join(d, '.git')); } catch { /* not here */ }
       if (st) {
         top = d;
         name = path.basename(d);
-        if (st.isFile() && st.size < 4096) {      // a worktree is named after the project it belongs to
-          try { name = baseName(/^gitdir: (.+?)[\\/]\.git[\\/]worktrees[\\/]/m.exec(fs.readFileSync(path.join(d, '.git'), 'utf8'))?.[1]) || name; } catch { /* keep the folder's name */ }
+        if (st.isFile()) {                        // a worktree is named after the project it belongs to
+          try { name = baseName(/^gitdir: (.+?)[\\/]\.git[\\/]worktrees[\\/]/m.exec(readSmall(path.join(d, '.git'), 4096))?.[1]) || name; } catch { /* keep the folder's name */ }
         }
         out.git = true;
         break;
@@ -73,40 +132,48 @@ export class Projects {
       d = path.dirname(d);
     }
     out.name = clean(name, 80) ?? 'Project not known';
-    out.root = top && this.real(top);
-    const depth = out.root ? out.root.split(path.sep).filter(Boolean).length : 0;
-    out.broad = !out.root || !out.git && (depth < 2 || BROAD.test(path.basename(out.root)) || /^(?:\/Volumes\/[^/]+|\/private\/tmp|\/var\/tmp)$/.test(out.root));
+    out.root = actual && top;
+    out.broad = !out.root || [out.root, given].some(p => this.holdsHome(p)) || !out.git && [out.root, given].some(wide);
     return out;
   }
-
-  real(p) { try { return fs.realpathSync(p); } catch { return null; } }
 }
+
+const RANK = { seen: 1, named: 2, made: 3 }, LATE = 15 * MINUTE;       // a render may land a while after the last step
+const better = (a, b) => (a.rank - b.rank || b.late - a.late || (a.late ? a.s.activity - b.s.activity : (a.s.started ?? 0) - (b.s.started ?? 0)) || a.root.length - b.root.length) > 0;
+
+/** Was it made while the session was at work, or a little later? */
+const within = (mtime, s) => mtime >= (s.started ?? Infinity) - 2000 && mtime <= s.activity + LATE;
 
 export class Pictures {
   constructor() {
-    this.names = new Map();                       // the random name of this run -> { file, root, ext, size, mtime }
+    this.names = new Map();                       // the random name of this run -> the file as it was: what, where, how long, from when
     this.marks = new Map();                       // which file, at which time -> name
     this.looked = new Map();
     this.scans = new Map();
+    this.folders = new Map();
   }
 
   /** A file that may be shown, or null. The answer is kept until the file changes. */
   look(file, root) {
     let st;
-    try { st = fs.lstatSync(file); } catch { return null; }
-    if (!st.isFile()) return null;                // a link is not followed
+    try { st = fs.lstatSync(file, { throwIfNoEntry: false }); } catch { return null; }
+    if (!st?.isFile()) return null;               // a link is not followed
     const key = root + '\0' + file, was = this.looked.get(key);
-    if (was && was.size === st.size && was.mtime === st.mtimeMs) return was.ok ? was : null;
-    const out = { file, root, size: st.size, mtime: st.mtimeMs, ok: false };
+    if (was && same(was, st)) return was.ok ? was : null;
+    const out = { file, root, ino: st.ino, dev: st.dev, size: st.size, mtime: st.mtimeMs, changed: st.ctimeMs, ok: false };
     if (this.looked.size > 5000) this.looked.clear();
     this.looked.set(key, out);
     try {
       if (st.size < TINY || st.size > CLIP_MAX || !inside(root, file) || !allowed(root, file) || fs.realpathSync(file) !== file) return null;
-      const fd = fs.openSync(file, 'r');
-      const buf = Buffer.alloc(64 << 10);
-      let n;
-      try { n = fs.readSync(fd, buf, 0, buf.length, 0); } finally { fs.closeSync(fd); }
-      const is = sniff(buf.subarray(0, n));
+      const now = openPlain(file, CLIP_MAX);
+      let is;
+      try {
+        if (!same(out, now.st)) { this.looked.delete(key); return null; }                            // it changes right now: the next round looks again
+        is = shape(st.size, (from, length) => {
+          const buf = Buffer.alloc(Math.max(0, Math.min(length, st.size - from)));
+          return buf.subarray(0, buf.length && fs.readSync(now.fd, buf, 0, buf.length, from));
+        });
+      } finally { fs.closeSync(now.fd); }
       if (!is) return null;
       out.clip = is.ext === 'webm' || is.ext === 'mp4';
       if (out.clip ? st.size < TINY_CLIP : st.size > IMAGE_MAX) return null;
@@ -120,8 +187,8 @@ export class Pictures {
   /** Newest picture files of one project, within limits. Scans of one folder are shared. */
   scan(root, now, busy) {
     const was = this.scans.get(root);
-    if (was && now - was.at < (busy ? 30000 : 10 * MINUTE)) return was.files;
-    const files = [], until = performance.now() + SCAN_MS;
+    if (was && now - was.at < (busy ? was.rest : 10 * MINUTE)) return was.files;
+    const files = [], from = performance.now(), until = from + SCAN_MS;
     let seen = 0;
     for (let level = [root], depth = 0; level.length && depth <= DEPTH; depth++) {
       const next = [];
@@ -145,50 +212,69 @@ export class Pictures {
       level = next.sort((a, b) => b[0] - a[0]).map(x => x[1]);     // where something changed last comes first
     }
     files.sort((a, b) => b.mtime - a.mtime).splice(400);
-    this.scans.set(root, { at: now, files });
+    // A small project is looked at again after 10 seconds, a large one after 30.
+    this.scans.set(root, { at: now, files, rest: Math.min(30000, Math.max(10000, (performance.now() - from) * 250)) });
     return files;
   }
 
   /** Gives each session its pictures: { makes } newest last, as the page's contract asks. */
   assign(sessions, now) {
-    const byRoot = new Map();
+    const byRoot = new Map(), files = new Map();
+    const wants = (file, s, rank) => {
+      const root = s.project.root;
+      if (!files.has(file)) files.set(file, []);
+      files.get(file).push({ s, root, rank });
+    };
     for (const s of sessions) {
-      s.found = new Map();
-      s.named = new Set();
+      s.found = [];
       const root = s.project.root;
       if (!root) continue;
       if (!byRoot.has(root)) byRoot.set(root, []);
       byRoot.get(root).push(s);
       for (const [p, how] of s.claims) {
-        const file = this.resolve(p, s);
-        if (!file || !inside(root, file)) continue;
-        if (how === 'named') { s.named.add(file); continue; }
-        const ok = this.look(file, root);
-        if (ok) s.found.set(file, ok);
+        const file = this.resolve(p, s, now);
+        if (file && inside(root, file)) wants(file, s, RANK[how]);
       }
     }
+    const scanned = [];                           // files that no session speaks of
     for (const [root, all] of byRoot) {
-      const taken = new Set(all.flatMap(s => [...s.found.keys()]));
-      const files = new Set(all.flatMap(s => [...s.named]));
-      const broad = all[0].project.broad;
-      if (!broad) for (const f of this.scan(root, now, all.some(s => now - s.activity < 60 * MINUTE))) files.add(f.file);
-      for (const file of files) {
-        if (taken.has(file)) continue;
-        const ok = this.look(file, root);
-        if (!ok) continue;
-        // Made while the session was at work. When several were, the one that names the file, then the one begun last.
-        const could = all.filter(s => ok.mtime >= (s.started ?? Infinity) - 2000 && ok.mtime <= s.activity + 2 * MINUTE);
-        const named = could.filter(s => s.named.has(file));
-        const owner = (named.length ? named : broad ? [] : could).sort((a, b) => (b.started ?? 0) - (a.started ?? 0))[0];
-        owner?.found.set(file, ok);
+      if (all[0].project.broad) continue;
+      for (const f of this.scan(root, now, all.some(s => now - s.activity < LATE + 5 * MINUTE))) {
+        // By far most lie outside the time of every session. They are not looked at again on each round.
+        const could = all.filter(s => within(f.mtime, s));
+        if (!could.length) continue;
+        if (!files.has(f.file)) scanned.push(f);
+        for (const s of could) wants(f.file, s, 0);
       }
+    }
+    // One picture, one owner. Who made it comes first, then who named it in a command, then who looked at it, then who was
+    // at work in the project at that time. Only its maker may show a picture from another time.
+    const give = (file, all) => {
+      const looks = new Map();
+      let best = null;
+      for (const c of all) {
+        if (!looks.has(c.root)) looks.set(c.root, this.look(file, c.root));
+        const ok = looks.get(c.root);
+        if (!ok || c.rank < RANK.made && !within(ok.mtime, c.s)) continue;
+        c.ok = ok;
+        c.late = ok.mtime > c.s.activity + 2 * MINUTE;
+        if (!best || better(c, best)) best = c;
+      }
+      best?.s.found.push(best.ok);
+    };
+    const quiet = new Set(scanned.map(f => f.file));
+    for (const [file, all] of files) if (!quiet.has(file)) give(file, all);
+    // Newest first, and no more than a session can show, with room for copies.
+    for (const { file } of scanned.sort((a, b) => b.mtime - a.mtime)) {
+      const all = files.get(file);
+      if (all.some(c => c.s.found.length < 4 * MOST)) give(file, all);
     }
     const used = new Set();
     for (const s of sessions) {
       const seen = new Set();
-      const best = [...s.found.values()].sort((a, b) => b.mtime - a.mtime).filter(p => {
-        const same = path.basename(p.file) + ':' + p.size;                       // a copy in a build folder
-        return !seen.has(same) && seen.add(same);
+      const best = s.found.sort((a, b) => b.mtime - a.mtime).filter(p => {
+        const copy = path.basename(p.file) + ':' + p.size;                       // a copy in a build folder
+        return !seen.has(copy) && seen.add(copy);
       }).slice(0, MOST).reverse();
       s.makes = best.map(p => {
         const name = this.nameOf(p);
@@ -204,7 +290,7 @@ export class Pictures {
     if (this.names.size > 3000) for (const [n, p] of this.names) if (!used.has(n)) { this.names.delete(n); this.marks.delete(this.mark(p)); }
   }
 
-  resolve(p, s) {
+  resolve(p, s, now) {
     let q = p.replace(/^file:\/\//, '');
     if (/^~[\\/]/.test(q)) q = path.join(os.homedir(), q.slice(2));
     if (q.includes('\0') || !path.isAbsolute(q) && !s.cwd) return null;
@@ -212,10 +298,16 @@ export class Pictures {
     q = path.resolve(s.cwd ?? '/', q);
     // The project folder is known by its true path. The record may use a linked one, such as /tmp on a Mac.
     if (inside(s.project.root, q)) return q;
-    try { const dir = fs.realpathSync(path.dirname(q)); return path.join(dir, path.basename(q)); } catch { return null; }
+    const dir = path.dirname(q);
+    let to = this.folders.get(dir);               // most lie in a few folders elsewhere. look() checks the true place again
+    if (!to?.dir || now - to.at > MINUTE) {
+      if (this.folders.size > 2000) this.folders.clear();
+      this.folders.set(dir, to = { at: now, dir: real(dir) });
+    }
+    return to.dir && path.join(to.dir, path.basename(q));
   }
 
-  mark(p) { return `${p.file}\0${p.mtime}\0${p.size}`; }
+  mark(p) { return [p.file, p.ino, p.dev, p.size, p.mtime, p.changed].join('\0'); }
 
   nameOf(p) {
     const mark = this.mark(p);
@@ -228,21 +320,15 @@ export class Pictures {
     return name;
   }
 
-  /** Opens the file behind a name, checked once more. The caller closes `fd`. */
+  /** Opens the file behind a name, when it is still that very file. The caller closes `fd`. */
   open(name) {
     const p = this.names.get(name);
     if (!p) return null;
-    let fd = null;
     try {
-      fd = fs.openSync(p.file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW ?? 0));
-      const st = fs.fstatSync(fd), on = fs.lstatSync(p.file);
-      const head = Buffer.alloc(64 << 10);
-      const is = sniff(head.subarray(0, fs.readSync(fd, head, 0, head.length, 0)));
-      if (st.isFile() && on.isFile() && on.ino === st.ino && fs.realpathSync(p.file) === p.file && inside(p.root, p.file) && is?.ext === p.ext && st.size <= CLIP_MAX) {
-        return { fd, size: st.size, type: TYPES[p.ext] };
-      }
-    } catch { /* it is gone, or it is not what it was */ }
-    if (fd !== null) fs.closeSync(fd);
+      const { fd, st } = openPlain(p.file, CLIP_MAX);
+      if (same(p, st) && fs.realpathSync(p.file) === p.file) return { fd, size: st.size, type: TYPES[p.ext] };
+      fs.closeSync(fd);
+    } catch { /* it is gone */ }
     return null;
   }
 }

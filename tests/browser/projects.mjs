@@ -85,7 +85,7 @@ try {
     assert.ok(await fits());
     await p.waitForFunction(() => document.querySelector('video')?.currentTime > .2);
     const question = await p.locator('#question').innerText();
-    for (const label of ['Ranked play','Server tick rate','Codex','GPT']) assert.ok(question.includes(label),label);
+    for (const label of ['Sky lighting','Opening sky','Codex','GPT']) assert.ok(question.includes(label),label);
     assert.match(await p.locator('#gallery [aria-pressed=true]').innerText(),/Gemini CLI/);
     await p.fill('#search','bug reports');
     await count(1);
@@ -154,6 +154,13 @@ try {
     set('board/'+id+'.js','CC.thread('+JSON.stringify(row)+');');
   }
   const now=Date.now();
+  previewReport('returning','returning.jpg',now);
+  set('board/agents.js','CC.agents(["returning.js"]);');
+  await p.goto(file(kit,'projects.html'));
+  await p.getByText('Preview unavailable',{exact:true}).first().waitFor();
+  fs.copyFileSync(path.join(kit,'sample/pictures/cloud-climb.jpg'),path.join(kit,'board/pictures/returning.jpg'));
+  await p.waitForFunction(()=>document.querySelector('#image img')?.naturalWidth>0,null,{timeout:9000});
+  console.log('PASS an unchanged report recovers a missing preview at the same address');
   previewReport('clip','iron-meridian.webm',now-8000);
   previewReport('still','cloud-climb.jpg',now-4000);
   set('board/agents.js','CC.agents(["clip.js","still.js"]);');

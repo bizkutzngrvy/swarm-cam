@@ -17,7 +17,7 @@
 </head>
 <body>
 <div id="brand">
-<h1 id="logo" tabindex="0"><img src="package/bee.svg" alt=""><img src="package/name.svg" alt=""><span>Swarm Cam</span></h1>
+<h1 id="logo"><img src="package/bee.svg" alt=""><img src="package/name.svg" alt=""><span>Swarm Cam</span></h1>
 <div id="tabs" role="group" aria-label="Which threads"><button id="tab-live" aria-pressed="true">Live <i id="n-live"></i></button><button id="tab-done" aria-pressed="false">Done <i id="n-done"></i></button></div>
 <p id="news" role="status"></p><nav id="access" aria-label="Workspace">
 <button type="button" id="next-update" hidden aria-describedby="progress">Next update</button>
@@ -39,8 +39,8 @@
 </header>
 <main>
 <section aria-label="Threads">
-<div class="head"><span class="h-thread"><button class="runs" data-sort="project">Project</button><button data-sort="name" id="n-threads">Threads</button></span><span class="h-lead"><button data-sort="model">Model<span class="platform-label">Platform</span></button></span><span class="h-doing"><b>Doing now</b></span><span class="h-next"><b>Next</b></span><span class="h-agents"><button data-sort="agents">Agents<span class="wide">&#32;active</span></button></span><span class="h-status"><button data-sort="state">Status</button><button data-sort="tool" class="makers">Tools</button></span></div>
-<div id="board"><div id="rows" role="list" aria-label="Live threads"></div><div id="rest"></div><div id="extra"></div><div id="none" hidden><b></b><p></p><button class="btn go" id="start-empty" hidden>Set up with AI</button></div></div>
+<div class="head"><span class="h-thread"><button class="runs" data-sort="project">Project</button><button data-sort="name" id="n-threads">Threads</button></span><span class="h-lead"><button data-sort="model">Model<span class="platform-label">Platform</span></button></span><span class="h-doing"><b>Doing now</b></span><span class="h-next"><b>Next</b></span><span class="h-agents"><button data-sort="agents">Helpers<span class="wide">&#32;active</span></button></span><span class="h-status"><button data-sort="state">Status</button><button data-sort="tool" class="makers">Tools</button></span></div>
+<div id="board"><div id="rows" role="list" aria-label="Live threads"></div><div id="rest"></div><div id="extra"></div><div id="none" hidden><b></b><p></p><button class="btn go" id="start-empty" hidden>Set up with AI</button><a class="btn" id="try-example" href="index.html" hidden>See the example</a></div></div>
 </section>
 <aside aria-label="The thread in view" tabindex="-1">
 <span id="progress" hidden></span>

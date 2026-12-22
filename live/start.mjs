@@ -7,7 +7,7 @@ import { Feed } from './feed.mjs';
 import { createServer, hello, listen } from './server.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4747, TRIES = 20;
+const PORT = 4747, TRIES = 20, OPENER_MS = 2500;
 
 const HELP = `Swarm Cam shows what your AI agents are making, on one screen.
 
@@ -44,6 +44,7 @@ export function options(args) {
   return o;
 }
 
+/** Resolves false when the browser could not be opened. A program that fails at once counts as well as one that never began. */
 export function openBrowser(url, { platform = process.platform, run = spawn } = {}) {
   const [cmd, args] = platform === 'darwin' ? ['open', [url]]
     : platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
@@ -51,8 +52,10 @@ export function openBrowser(url, { platform = process.platform, run = spawn } = 
   return new Promise(done => {
     try {
       const p = run(cmd, args, { stdio: 'ignore', detached: true, windowsHide: true });
-      p.once('error', () => done(false));
-      p.once('spawn', () => { p.unref(); done(true); });
+      const wait = setTimeout(() => { p.unref(); done(true); }, OPENER_MS);      // it is still at work: the browser itself, perhaps
+      const end = ok => { clearTimeout(wait); done(ok); };
+      p.once('error', () => end(false));
+      p.once('exit', code => end(code === 0));
     } catch { done(false); }
   });
 }
@@ -69,7 +72,7 @@ export function report(feed) {
     const helpers = mine.reduce((sum, t) => sum + (t.helpers ?? []).filter(h => h.state === 'working').length, 0);
     const pictures = mine.reduce((sum, t) => sum + (t.makes ?? []).length, 0);
     const states = [[n('working'), 'working'], [n('asks'), 'waiting for you'], [n('stuck'), 'stuck'], [n('done'), 'done'], [n('unknown'), 'not known']];
-    out.push('  ' + states.filter(x => x[0]).map(x => x.join(' ')).join(', ') + '.');
+    out.push('  Shown: ' + states.filter(x => x[0]).map(x => x.join(' ')).join(', ') + '.');
     out.push(`  ${count(pictures, 'picture or clip', 'pictures and clips')} found. ${count(helpers, 'helper', 'helpers')} working.`);
   }
   if (!feed.threads.length) out.push('Start a session in Claude Code or Codex and it shows up here by itself.');

@@ -105,6 +105,15 @@ try {
   assert.equal(await standalone.locator('main > *').count(),0);
   assert.equal(await standalone.locator('iframe').count(),0);
   await standalone.close();
+  // The release gate must be shut at dialog open, even on a warm cache.
+  await desk.evaluate(()=>{
+    const show = HTMLDialogElement.prototype.showModal;
+    window.gates = [];
+    HTMLDialogElement.prototype.showModal = function () {
+      window.gates.push(document.querySelector('#release').disabled);
+      show.call(this);
+    };
+  });
   await desk.locator('#file').setInputFiles(file('pictures/rain.webm'));
   await click('review');
   await blank();
@@ -112,6 +121,19 @@ try {
   assert.ok(await desk.locator('dialog').isVisible());
   await blank();
   await click('cancel');
+  await blank();
+  await click('review');
+  await desk.waitForSelector('#release:enabled');
+  assert.ok(await desk.locator('#proof video').evaluate(v=>v.readyState>=2));
+  await air.evaluate(()=>{
+    const capture = HTMLCanvasElement.prototype.captureStream;
+    HTMLCanvasElement.prototype.captureStream = function () {
+      HTMLCanvasElement.prototype.captureStream = capture;
+      throw Error('capture unavailable');
+    };
+  });
+  await click('release');
+  await desk.getByText(/could not display/).waitFor();
   await blank();
   await click('review');
   await send();
@@ -130,10 +152,14 @@ try {
   await click('add');
   await click('behind');
   await click('review');
+  const proof = await desk.locator('#proof canvas').evaluate(c=>c.toDataURL());
+  assert.ok(await desk.evaluate(()=>window.gates.every(Boolean)));
   await send();
   await air.locator('canvas').waitFor();
+  assert.ok(await air.locator('canvas').evaluate((c,expected)=>c.toDataURL()===expected,proof));
+  console.log('PASS release gated until review, identical still, recovery after failed video capture');
   const first = await words();
-  assert.match(first,/Project: One[\s\S]*Platform: Studio[\s\S]*Model: Model A[\s\S]*Last order: Harbor/);
+  assert.match(first,/Project: One[\s\S]*Platform: Studio[\s\S]*Model: Model A[\s\S]*Last prompt: Harbor/);
   await privateCheck('path',word.path);
   assert.doesNotMatch(await audit(),/vault970|PrivateMake827|Which dock|\/board\/|\/sample\/|\/pictures\/|onair\.js|stream-reader/);
   await screenshot(desk,'desk-desktop');
@@ -226,6 +252,25 @@ try {
   assert.ok(!again.isClosed());
   await again.close();
   console.log('PASS silent desk expires and a reloaded window stays blank');
+  for (const side of ['desk','audience']) {
+    const d = await ctx.newPage();
+    await d.goto(url('desk.html'));
+    const [a] = await Promise.all([d.waitForEvent('popup'),d.click('#open')]);
+    await d.check('#behind');
+    await d.fill('#order','Clock test');
+    await d.click('#review');
+    await d.click('#release');
+    await a.getByText(/Clock test/).waitFor();
+    await (side==='desk' ? d : a).evaluate(()=>{
+      const now = Date.now;
+      Date.now = ()=>now()-3600000;
+    });
+    await a.waitForFunction(()=>!document.querySelector('main > *'));
+    await d.waitForSelector('#open:visible',{timeout:10000});
+    await d.close();
+    await a.close();
+  }
+  console.log('PASS rollback in either window withdraws the release');
   assert.deepEqual(external,[]);
   assert.deepEqual(errors,[]);
   console.log('PASS review freeze, cancellation, explicit release, cut, break, resume, sample, desk close, reload, offline and narrow widths');

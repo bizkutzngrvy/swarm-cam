@@ -54,7 +54,7 @@ npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases
    - **Mac:** Double-click the ZIP file.
    - **Windows:** Right-click the ZIP file and choose **Extract All**.
 3. Start Swarm Cam from inside the unzipped folder:
-   - **Mac (macOS 15 and newer):**
+   - **Mac (macOS 15 and newer):** On an older Mac, right-click the file, choose **Open**, then **Open** again.
      1. Double-click `Start Swarm Cam.command`.
      2. macOS blocks downloaded scripts that are not notarized and shows a warning saying Apple could not verify `Start Swarm Cam.command` is free of malware. Click **Done** (do not click **Move to Trash**).
      3. Open **Apple menu > System Settings**, click **Privacy & Security** in the sidebar, and scroll down to **Security**.
@@ -77,7 +77,7 @@ Keep the small terminal or command window open while you use Swarm Cam. Closing 
 
 1. When the browser tab opens, Swarm Cam looks for Claude Code and Codex sessions from the last 24 hours (up to the 60 newest).
 2. **You should see:**
-   - The active agent count at the top, with tiles for **Claude Code** and **ChatGPT** (where Codex sessions appear).
+   - The active agent count at the top, with tiles for **Claude Code** and **Codex**.
    - One row per active build showing its project, what it is doing right now (for example `Editing player.js`), its status (**Working**, **Asks you**, **Stuck**, **Done**, or **Unknown**), and the newest picture found in that project.
    - A **Needs you** bar at the top whenever an agent asks a question or stops with an error.
 3. Click any row to pin its preview and details on the right. Click **Overview** for the picture wall: every project and its latest picture.
@@ -102,6 +102,8 @@ Put any option after the start line (for example `... swarm-cam.tgz --check`):
 2. Press `Ctrl+C` (or close that window).
 3. **You should see:** the command prompt return, and the browser tab show that the connection stopped. Nothing keeps running in the background.
 
+If your AI started it, there is no window: tell your AI "Stop Swarm Cam". It may also stop when you close that chat.
+
 ### Start it again
 
 1. Run the start line again, ask your AI to start it, or double-click `Start Swarm Cam.command` (Mac) or `Start Swarm Cam.bat` (Windows).
@@ -122,7 +124,8 @@ Swarm Cam installs no background service, no startup item, and no account.
 1. Stop Swarm Cam (`Ctrl+C` or close its window).
 2. **If you used the ZIP download:** delete the unzipped folder and the ZIP file.
 3. **If you used `npx`:** npm keeps a small cached copy in its temporary `_npx` folder (`~/.npm/_npx` on Mac and Linux, or `%LOCALAPPDATA%\npm-cache\_npx` on Windows). Delete that folder if you want no cached copy left.
-4. **You should see:** no Swarm Cam files left and nothing running.
+   npm may also keep the download in its general cache. `npm cache clean --force` empties that cache for every npm tool.
+4. **You should see:** nothing running and the folder gone.
 
 ## When something goes wrong
 
@@ -141,8 +144,8 @@ npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases
 
 ### A wrong picture shows up
 
-1. In live mode, Swarm Cam picks the newest image or short clip it finds in that project folder.
-2. Save a newer preview image in that project and wait three seconds. **You should see:** the preview update to the newest image.
+1. In live mode, Swarm Cam shows images and short clips that an agent made while working on that project.
+2. Ask the agent to save a new preview image in the project folder. **You should see:** the new picture, usually within 15 seconds and up to about 40 in a very large project. A picture saved more than 15 minutes after the task ended may not appear.
 3. If you want full control over which picture appears for a build, switch that task to manual reporting (see [Add another tool](#add-another-tool)).
 4. Never show the main board directly to an audience. Always use **Stream desk** so you review every picture before viewers see it.
 
@@ -168,7 +171,7 @@ npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases
 
 Live agent data never goes to the audience window by itself. Keep the main Swarm Cam tab and **Stream desk** on your private monitor.
 
-1. From Swarm Cam, open **Stream desk** (`package/desk.html`).
+1. On the board, choose **More**, then **Stream desk**.
 2. Click **Open audience window** (allow the pop-up if your browser asks). **You should see:** a completely blank window.
 3. In OBS or your streaming software, add a window capture for **only** that audience window. Crop out the browser address bar and tabs, and never capture your whole desktop.
 4. Back in the private **Stream desk**, pick the still picture or silent clip you want viewers to see (and optional project words if you want them).
@@ -176,13 +179,13 @@ Live agent data never goes to the audience window by itself. Keep the main Swarm
 6. Click **Show on air**. **You should see:** that exact approved preview appear in the audience window.
 7. Click **Clear now** anytime to go blank immediately, or **Take a break** to show "Back in a moment". Closing Stream desk also clears the audience window. Before going live, practice clicking **Clear now** and hiding the source in OBS.
 
-More streaming tips and limits are in [Working with projects](guide.md#stream-one-preview) and [Security](../SECURITY.md#go-on-air-safely).
+More streaming tips and limits are in [Working with projects](guide.md#stream-one-preview) and [Security](https://github.com/bizkutzngrvy/swarm-cam/blob/main/SECURITY.md#go-on-air-safely).
 
 ## Add another tool
 
 Swarm Cam finds **Claude Code** and **Codex** by itself. For any other tool (Gemini CLI, Grok, Cursor, Windsurf, or another agent):
 
-1. Download and unzip Swarm Cam into a folder on your computer if you have not already.
+1. Download and unzip Swarm Cam, then start it by double-clicking the launcher in that folder. Stop any other Swarm Cam first: a copy started with the one-line command does not read this folder.
 2. Give that AI tool access to your Swarm Cam folder.
 3. Paste this sentence (replacing the names in brackets):
 
@@ -195,4 +198,7 @@ Swarm Cam finds **Claude Code** and **Codex** by itself. For any other tool (Gem
 
 - Auto-detect reads local session files written by Anthropic (Claude Code) and OpenAI (Codex). Those companies own those files and can change their format. Each reader fails on its own, says so on screen, and leaves the rest of the board working.
 - Swarm Cam is read-only. It cannot answer an agent, approve a prompt, or stop a run for you.
+- It cannot see a permission prompt in Codex. That thread shows as working.
+- Sessions run on the web or on another computer do not appear.
+- A main agent can read **Done** while agents it handed work to are still running.
 - Tested by automated checks on Mac, Windows and Linux.

@@ -76,46 +76,46 @@ CC.feed({
     {
       "id": "im2",
       "project": "Breakwater",
-      "title": "Server tick rate",
+      "title": "Opening sky",
       "tool": "Codex",
       "model": "GPT",
       "state": "asks",
-      "said": "Make the shots line up for players far away.",
+      "said": "Try two skies for the opening shot of the dam.",
       "doing": "Waiting for your pick",
       "seen_sec": 14,
       "since_min": 3,
       "areas": [
-        "net/replication"
+        "maps/dam/sky"
       ],
       "next": [
-        "Lag test",
-        "Write the rollback notes"
+        "Light test",
+        "Match the water reflections"
       ],
       "helpers": [
         {
           "id": "im2h1",
-          "job": "Lag tests",
+          "job": "Reflections",
           "tool": "Codex",
           "state": "working",
-          "doing": "Running a 150 ms test",
+          "doing": "Checking the sky in the water",
           "model": null,
           "areas": [
-            "net/tests"
+            "maps/dam/water"
           ]
         }
       ],
       "question": {
-        "text": "64 or 128 ticks?",
+        "text": "Dawn or dusk?",
         "options": [
-          "Keep 64",
-          "Try 128"
+          "Soft dawn",
+          "Golden dusk"
         ],
         "since_min": 3
       },
       "makes": [],
       "project_type": "Game",
       "stack": "Unreal Engine",
-      "feature": "Ranked play"
+      "feature": "Sky lighting"
     },
     {
       "id": "im3",
@@ -834,7 +834,7 @@ CC.feed({
       "set": {
         "state": "working",
         "question": null,
-        "doing": "Testing 128 ticks"
+        "doing": "Testing dusk"
       }
     },
     {

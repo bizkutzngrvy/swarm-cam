@@ -10,15 +10,4 @@ Swarm Cam is a zero-dependency Node 20+ local server and a set of plain browser 
 - [Type and wordmarks](type.md): Handheld font outlines and how to rebuild `type.css`.
 - [Verify a build](release.md): unit tests, live engine tests, browser suites, manifest verification, and reproducible ZIP packing.
 - [Contribute](../CONTRIBUTING.md): Git hooks, scrub denylist, commit format, and pull request checks.
-- [Security](../SECURITY.md): read-only boundaries, loopback protections, and private vulnerability reporting.
-
-## Early design proposals
-
-These documents are early design explorations kept for reference. They describe ideas beyond version 0.1.0 and are not promises about the current release.
-
-- [Feed and piece interface](feed.md)
-- [Foundation specification](specs/foundation.md)
-- [Beginner specification](specs/beginner.md)
-- [Moderate specification](specs/moderate.md)
-- [Advanced specification](specs/advanced.md)
-- [Streamer specification](specs/streamer.md)
+- [Security](https://github.com/bizkutzngrvy/swarm-cam/blob/main/SECURITY.md): read-only boundaries, loopback protections, and private vulnerability reporting.

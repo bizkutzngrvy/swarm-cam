@@ -15,9 +15,11 @@ window.CCWorkspace = (() => {
       const item = raw.sources.slice(0,2).find(s => s?.tool === tool);
       if (!item || !['ok','none','error'].includes(item.state) ||
           !Number.isSafeInteger(item.found) || item.found < 0) {
-        return {tool,state:'error',found:0,note:'No status available.'};
+        return {tool,state:'error',found:0,shown:0,note:'No status available.'};
       }
-      return {tool,state:item.state,found:item.state === 'ok' ? item.found : 0,
+      const found = item.state === 'ok' ? item.found : 0;
+      const shown = Number.isSafeInteger(item.shown) && item.shown >= 0 ? Math.min(item.shown,found) : found;
+      return {tool,state:item.state,found,shown,
         note:typeof item.note === 'string' ? item.note.trim().slice(0,200) : ''};
     });
     const ids = new Set(), threads = [];
@@ -31,7 +33,7 @@ window.CCWorkspace = (() => {
   }
 
   function summary(data,stopped) {
-    if (stopped) return ['Swarm Cam stopped responding.', 'Start Swarm Cam again. This page will reconnect automatically.'];
+    if (stopped) return ['Swarm Cam stopped responding.', 'Reopen the launcher or run the start command again.'];
     if (!data) return ['Looking for your agents...', 'Checking Claude Code and Codex on this computer.'];
     const found = data.sources.reduce((sum,s)=>sum+s.found,0);
     const parts = data.sources.map(s => {
@@ -41,12 +43,13 @@ window.CCWorkspace = (() => {
       }
       if (s.found) return s.tool+' ('+s.found+')';
       if (found) return 'No '+s.tool+' sessions found';
-      if (s.note.includes('Looked in')) return s.note;
-      return s.tool+' checked '+(s.tool==='Codex'?'~/.codex/sessions':'~/.claude/projects')+'.';
+      return '';
     });
-    if (found) return ['Found '+found+(found===1?' session':' sessions'), ...parts];
+    const shown = data.sources.reduce((sum,s)=>sum+s.shown,0);
+    if (found) return ['Found '+found+(found===1?' session':' sessions')+(shown<found?', showing the newest '+shown:''), ...parts];
     const failed = data.sources.some(s=>s.state==='error');
-    return [failed?'Session check incomplete.':'No sessions in the last 24 hours.', ...parts,
+    return [failed?'Session check incomplete.':'No sessions in the last 24 hours.',
+      failed ? '' : 'We checked Claude Code and Codex on this computer.', ...parts,
       failed ? '' : 'Start a task in Claude Code or Codex. This page updates automatically.'].filter(Boolean);
   }
 
@@ -58,7 +61,8 @@ window.CCWorkspace = (() => {
     function publish() {
       if (closed) return;
       const message = summary(data,stopped);
-      const key = JSON.stringify(message);
+      const empty = !manual.length && !data?.threads.length;
+      const key = JSON.stringify([message,empty]);
       if (lastMessage !== key) {
         lastMessage = key;
         status.replaceChildren(...message.map((line,i)=>{
@@ -66,9 +70,25 @@ window.CCWorkspace = (() => {
           node.textContent = line;
           return node;
         }));
+        if (empty && (data || stopped)) {
+          const links = document.createElement('nav');
+          links.className = 'empty-actions';
+          const base = document.getElementById('brand') ? '' : '../';
+          for (const [text,url] of [['See the example','index.html'],['Add another tool','index.html?live#setup']]) {
+            const a = document.createElement('a');
+            a.href = base + url;
+            a.textContent = text;
+            if (!base && url.includes('#setup')) a.onclick = event => {
+              event.preventDefault();
+              document.getElementById('workspace').click();
+            };
+            links.append(a);
+          }
+          status.append(links);
+        }
       }
-      const threads = [...(data?.threads || []),...manual].map(t=>stopped ?
-        {...t,old:true,state:'unknown',question:null,helpers:null,since_min:null} : t);
+      const threads = (data?.threads || []).map(t=>stopped ?
+        {...t,old:true,state:'unknown',question:null,helpers:null,since_min:null} : t).concat(manual);
       status.dataset.state = stopped ? 'stopped' : !data ? 'looking' :
         data.sources.some(s=>s.state==='error') ? 'error' : !data.threads.length ? 'empty' : 'found';
       document.body.classList.toggle('no-sessions',!threads.length);
@@ -77,7 +97,7 @@ window.CCWorkspace = (() => {
     publish();
     // Keep the manual frame sandboxed. Its failure never clears the live feed.
     const board = CCReader.start({source:'board',refresh:3,
-      onproblem: notes=>options.onproblem(stopped ? [] : notes),
+      onproblem: options.onproblem,
       onfeed(feed) {
         manual = feed.threads.map(t=>({...t,id:'manual/'+t.id}));
         publish();
@@ -92,10 +112,10 @@ window.CCWorkspace = (() => {
           credentials:'omit',mode:'same-origin',signal:request.signal});
         if (!response.ok) throw Error();
         data = clean(await response.json());
+        if (stopped) board.reconnect();
         stopped = false;
       } catch {
         stopped = true;
-        options.onproblem([]);
       } finally {
         clearTimeout(timer);
         request = null;

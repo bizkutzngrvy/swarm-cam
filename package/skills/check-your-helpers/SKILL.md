@@ -7,7 +7,7 @@ description: Look at the board to see whether your helper agents are really work
 
 This skill is for the person. If you are an AI reading it: the person decides, not you.
 
-1. Open the pop-out. For each project, read the helpers line: how many are working, and on what.
+1. Open the board. For each project, read the helpers line: how many are working, and on what.
 2. If you asked for several helpers and the board shows one, say so: "I asked for three helpers and I see one. Split this into art, sound and levels, one helper each."
 3. If a helper is stuck, ask the lead agent what it needs, or stop that helper.
 4. If a report is marked stale, it is too old to trust. Ask the agent for a fresh report.

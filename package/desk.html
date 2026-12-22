@@ -9,7 +9,8 @@
 <link rel="stylesheet" href="glass.css">
 <link rel="stylesheet" href="desk.css">
 <script defer src="reader/use-reader.js"></script>
-<script defer src="air-copy.js"></script><script defer src="desk.js"></script>
+<script defer src="air-copy.js"></script><script defer src="heartbeat.js"></script>
+<script defer src="desk.js"></script>
 </head><body>
 <header><a href="../index.html"><img src="bee.svg" width="36" height="34" alt=""><img src="name.svg" width="126" alt="Swarm Cam"></a>
 <h1>Stream desk</h1><strong>Private</strong><a id="back" href="../index.html?mine">Back to board</a></header>
@@ -24,7 +25,7 @@
 <div class="line"><h2 id="next">Next up</h2><span>Only you can see this</span></div>
 <div class="screen" id="stage"><div id="empty"><img width="70" src="bee.svg" alt=""><p>Choose a still or silent clip</p><small>Or share a project update on its own.</small></div></div>
 <div class="file"><button id="pick">Choose media</button><input type="file" id="file" accept=".jpg,.jpeg,.png,.webp,.mp4,.webm" hidden>
-<p id="filename">Local files only. Up to 64 MiB.</p><button id="remove" aria-label="Remove draft media" hidden>Remove</button></div>
+<p id="filename">Local files only. Up to 64 MB.</p><button id="remove" aria-label="Remove draft media" hidden>Remove</button></div>
 <p id="legacy" role="status" hidden></p>
 <p id="warning" role="alert"></p>
 <div class="line monitor"><h2>What viewers see</h2><b id="lamp">Off air</b></div>
@@ -39,11 +40,11 @@
 <div class="row"><select id="threads" disabled></select><button id="add" disabled>Add project</button></div>
 <ul id="chosen"></ul>
 <label class="tick"><input type="checkbox" id="behind"> What is behind a change</label>
-<p id="explain">Include the feature, thread, platform, model and last order for each selected project.</p>
+<p id="explain">Include the feature, thread, platform, model and last prompt for each selected project.</p>
 <div id="detail" hidden>
 <label for="answer">Answer a question</label><p id="question"></p>
 <textarea id="answer" maxlength="160" rows="2" placeholder="Draft an answer for viewers"></textarea>
-<label for="order">New order</label>
+<label for="order">Next note</label>
 <textarea id="order" maxlength="160" rows="2" placeholder="Describe the next change"></textarea>
 <p>These words are for viewers. Nothing goes to an agent.</p>
 </div>
@@ -51,7 +52,7 @@
 <button id="review" class="main" disabled>Review for air</button></div>
 </section>
 </div>
-<footer>Capture only the audience window. Keep this desk open while you share. <a href="../docs/guide.md#stream-one-preview">Streaming guide</a></footer>
+<footer>Capture only the audience window. Keep this desk open while you share. <a target="_blank" rel="noopener" referrerpolicy="no-referrer" href="https://github.com/bizkutzngrvy/swarm-cam/blob/main/docs/guide.md#stream-one-preview">Streaming guide</a></footer>
 </main>
 <dialog aria-labelledby="read"><div class="line"><h2 id="read">Read before release</h2><button id="stop" hidden>Clear now</button><button id="cancel">Cancel</button></div>
 <p>Viewers will see exactly this. Check the whole clip for private details.</p>

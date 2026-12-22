@@ -143,3 +143,19 @@ test('planted secrets never reach the feed', async t => {
   assert.ok(!text.includes(SLASH_HOME) && !text.includes(w.dir) && !text.includes(JSON.stringify(w.dir).slice(1, -1)) && !/clients\//.test(text));
   assert.equal(first.question.text, 'May I run a command with [hidden] on plan.md now?');
 });
+
+test('an address written another way meets the same guards', async t => {
+  const s = await serve(t, world(t)), other = { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'no-cors', 'sec-fetch-dest': 'script' };
+  for (const p of ['/package/board/agents%2ejs', '/package/%62oard/agents.js', '/%70ackage/board/agents.js', '/package%2fboard%2fagents.js', '/package/Board/agents.js', '/PACKAGE/BOARD/AGENTS.JS', '/package/board/agents%252ejs']) {
+    for (const headers of [{}, other]) { const r = await s.ask(p, { headers }); assert.ok(r.code >= 400, `${p}: ${r.code}`); assert.ok(!r.text.includes('CC')); }
+  }
+  for (const p of ['/package/%72eader/reader.html', '/package/reader/reader%2ehtml', '/package/Reader/Reader.html', '/package/stream%2dreader.html']) {
+    const r = await s.ask(p, { headers: { 'sec-fetch-site': 'same-origin' } });
+    assert.ok(r.code === 404 || r.code === 302 && /^\/frame\//.test(r.headers.location), `${p}: ${r.code}`);
+  }
+  for (const p of ['/%6cive/feed.json', '/live/feed%2ejson', '/live%2ffeed.json']) {
+    for (const headers of [other, { ...other, 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' }]) assert.ok((await s.ask(p, { headers })).code >= 400, p);
+  }
+  const at = (await s.ask('/package/reader/reader.html')).headers.location.split('/package')[0];
+  for (const p of ['/%6cive/feed.json', '/package/..%2flive/feed.json', '/package/%2e%2e/live/feed.json', '/package%2f..%2findex.html']) assert.ok((await s.ask(at + p, { headers: other })).code >= 400, p);
+});

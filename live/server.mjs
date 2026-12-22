@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { openPlain } from './tail.mjs';
 
 const HOST = '127.0.0.1';
 const TYPES = {
@@ -18,19 +19,24 @@ const PICTURE = /^\/live\/pictures\/([0-9a-f]{16}\.(?:png|jpe?g|webp|gif|webm|mp
 // They are sent to an address with a secret of this run in it. What they load beside them carries it along, and no other website knows it.
 const APART = new Set(['/package/reader/reader.html', '/package/stream-reader.html']);
 
-/** The page file for an address, or null. `root` is a true path. */
-export function pageFile(root, pathname) {
+/** The one reading of an address: decoded once and checked, or null. Everything after decides on this. */
+export function address(raw) {
   let p;
-  try { p = decodeURIComponent(pathname); } catch { return null; }
-  if (!p.startsWith('/') || /[\\\0:]/.test(p)) return null;
-  const parts = p.slice(1).split('/');
-  if (parts.some(x => !x || x.startsWith('.') || /[. ]$/.test(x))) return null;
+  try { p = decodeURIComponent(raw.split(/[?#]/, 1)[0]); } catch { return null; }
+  if (!p.startsWith('/') || /[\\:%\u0000-\u001f\u007f]/.test(p)) return null;
+  if (p !== '/' && p.slice(1).split('/').some(x => !x || x.startsWith('.') || /[. ]$/.test(x))) return null;
+  return p;
+}
+
+/** The page file for a checked address, or null. `root` is a true path. */
+export function pageFile(root, pathname) {
+  const parts = pathname.slice(1).split('/');
   const ext = /\.([a-z0-9]+)$/i.exec(parts.at(-1))?.[1].toLowerCase();
   if (!TYPES[ext]) return null;
   if (parts.length === 1 ? !/^(?:html|css|js|svg|vtt|ico|png|jpg|webp)$/.test(ext) : !FOLDERS.has(parts[0])) return null;
   const file = path.join(root, ...parts);
   try {
-    if (!fs.lstatSync(file).isFile() || fs.realpathSync(file) !== file) return null;
+    if (!fs.lstatSync(file).isFile() || fs.realpathSync.native(file) !== file) return null;    // also when only the case differs
   } catch { return null; }
   return { file, ext, shared: parts[0] === 'package' && /^(?:board|pictures)$/.test(parts[1]) };
 }
@@ -47,7 +53,7 @@ export function range(header, size) {
 }
 
 export function createServer({ root, feed, version }) {
-  root = fs.realpathSync(root);
+  root = fs.realpathSync.native(root);
   const frame = `/frame/${crypto.randomBytes(16).toString('hex')}`;
   const server = http.createServer((req, res) => {
     answer(req, res).catch(() => { if (!res.headersSent) say(res, 500, 'Something went wrong. Reload the page to try again.'); else res.destroy(); });
@@ -67,7 +73,8 @@ export function createServer({ root, feed, version }) {
     if (req.headers.origin !== undefined && req.headers.origin !== ours) return say(res, 403, 'Swarm Cam does not answer other websites.');
     const raw = String(req.url ?? '/');
     if (!raw.startsWith('/')) return say(res, 400, 'Not a page of Swarm Cam.');
-    let pathname = raw.split(/[?#]/, 1)[0];
+    let pathname = address(raw);
+    if (!pathname) return say(res, 404, 'This page is not here. Open Swarm Cam at ' + ours);
     const apart = pathname.startsWith(frame + '/package/');
     if (apart) pathname = pathname.slice(frame.length);
     const live = pathname.startsWith('/live/');
@@ -79,7 +86,7 @@ export function createServer({ root, feed, version }) {
     }
     // A browser too old to say who asks gets the reports only through the reader's own address.
     if (!apart && !site && /^\/package\/board\/[^/]*\.js$/i.test(pathname)) return say(res, 403, 'The reports are shown on the board.');
-    if (!apart && APART.has(pathname)) { res.setHeader('Location', frame + raw); res.setHeader('Cache-Control', 'no-store'); return say(res, 302, ''); }
+    if (!apart && APART.has(pathname)) { res.setHeader('Location', frame + pathname + (/\?[^#]*/.exec(raw)?.[0] ?? '')); res.setHeader('Cache-Control', 'no-store'); return say(res, 302, ''); }
     if (live) {
       res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
       if (pathname === '/live/feed.json') return send(req, res, 'json', await feed.json());
@@ -93,7 +100,7 @@ export function createServer({ root, feed, version }) {
     const page = pageFile(root, pathname);
     if (!page) return say(res, 404, 'This page is not here. Open Swarm Cam at ' + ours);
     let fd;
-    try { fd = fs.openSync(page.file, 'r'); } catch { return say(res, 404, 'This page could not be opened.'); }
+    try { ({ fd } = openPlain(page.file)); } catch { return say(res, 404, 'This page could not be opened.'); }
     if (page.shared && page.ext === 'svg') res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox");
     return stream(req, res, { fd, size: fs.fstatSync(fd).size, type: TYPES[page.ext] }, 'no-cache');
   }

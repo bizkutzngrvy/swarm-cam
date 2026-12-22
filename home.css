@@ -38,7 +38,7 @@ h1,h2{font-size:clamp(26px,2vw,37px);letter-spacing:-.016em;line-height:1.15;fon
 #sources{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(20px,2vw,40px) clamp(12px,1.25vw,26px)}
 .channel{display:block}
 .plate{position:relative;display:block;background:#1c211d;aspect-ratio:16/9;overflow:hidden;isolation:isolate}
-.plate img,.plate video{display:block;width:100%;height:100%;object-fit:cover}
+.plate img,.plate video,.plate canvas{display:block;width:100%;height:100%;object-fit:cover}
 .plate ins{position:absolute;top:10px;left:10px;padding:3px 7px;background:#0e100fdb;color:white;font-size:12px;letter-spacing:0;max-width:calc(100% - 20px);overflow-wrap:anywhere;text-decoration:none}
 .plate .missing{display:grid;place-content:center;height:100%;color:var(--muted)}
 .channel:hover .plate,.channel:focus-visible .plate{outline:2px solid var(--amber);outline-offset:2px}
@@ -194,3 +194,7 @@ body #sources{gap:clamp(12px,1vw,25px)}
  .tools .filters button{font-size:14px}
  .report{flex-wrap:wrap}
 }
+@media(max-width:900px){
+ .goto.phone{padding:9px 13px;color:#ffdbad;background:#0c192e;font-weight:600}
+}
+#none .btn{margin-bottom:8px}

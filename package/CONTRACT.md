@@ -2,6 +2,8 @@
 
 What the pages read, what they must show, and what `checks/page-checks.js` tests. The pages work like air traffic control for agent swarms, whatever AI tools the agents run on: who runs, on which tool, in which project, who waits on the person, who is stuck, where two agents report the same area, and what comes next. The prompts point here. When a prompt and this file disagree, this file wins.
 
+The bundled board calls the reporting agents **main agents** and the people or agents they delegate to **helpers**. The first example asks **Dawn or dusk?** for the opening sky in Breakwater. In Stream desk, **Last prompt** is the selected report's `said` field. **Next note** is a private draft for viewers until the operator reviews and releases it. It never goes to the agent.
+
 ## The folder you build
 
 ```
@@ -110,7 +112,7 @@ These are the fields `use-reader.js` keeps. Anything else is dropped.
 | `title` | A short name for this specific thread. |
 | `tool`, `model` | The reporting platform and model the agent runs on, as plain text, or `null`. Any tool: the pages never assume one. The pop-out shows the tool, not the model. The reader trims a tool name and never cuts it short: a tool name over 80 characters, or blank, counts as `null`. A model is cut to 80 characters. |
 | `state` | `working`, `asks`, `done`, `stuck` or `unknown`. Anything else counts as `unknown`. |
-| `said` | The person's order, in their words. Private: shown only in the project view of the pop-out. |
+| `said` | The person's last prompt, in their words. Private: shown only in the project view of the pop-out. |
 | `doing` | What the agent is doing now. Private: shown only in the project view of the pop-out. |
 | `seen_at` | The time of this report as ISO text, for example `2030-01-01T12:00:00Z`, or `null`. |
 | `seen_sec` | Sample only: seconds since the report. Used when `seen_at` is missing. Dropped from board files: a live report needs `seen_at`. |
@@ -119,7 +121,7 @@ These are the fields `use-reader.js` keeps. Anything else is dropped.
 | `areas` | What the agent is changing now: a list of at most 20 short names (each at most 80 characters) of files, folders or parts, for example `weapons/rifle`, or `null` (not known). `[]` means it changes nothing now. A helper may report its own `areas`; a helper without the field has `areas: null`. Areas match only when the names are equal after trimming and lower case: `weapons` and `weapons/rifle` do not match. Private. |
 | `next` | What the agent will do next, in order: a list of at most 10 short texts (each at most 120 characters), or `null` (not known). A list with too many entries, or one entry that is not such a text, counts as `null`. `[]` means nothing queued. Private. |
 | `question` | `{ text, options, since_min }` while the thread waits on the person, otherwise `null`. |
-| `makes` | A list of results `{ id, kind, src, label, at_min }`, or `null` (not known). `kind` is `picture`, `sound`, `video`, `site`, `3d` or `file`; anything else counts as `file`. `at_min` is minutes from the time of the report, 0 or less, or `null`. The last one is the newest. `src` is kept only when it is a picture (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`) or a short clip (`.webm`, `.mp4`) under `board/pictures/` or `sample/pictures/`. A result needs a `label` or a picture `src`. A list with an entry that is not such a result, or with more than 50, counts as `null`. |
+| `makes` | A list of results `{ id, kind, src, label, at_min }`, or `null` (not known). `kind` is `picture`, `sound`, `video`, `site`, `3d` or `file`; anything else counts as `file`. `at_min` is minutes from the time of the report, 0 or less, or `null`. The last one is the newest. `src` is kept only when it is a picture (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`) or a short clip (`.webm`, `.mp4`) under `board/pictures/` or `sample/pictures/`. A result needs a `label` or a picture `src`. A list with an entry that is not such a result, or with more than 50, counts as `null`. |
 
 A feed is `{ sample, loop_sec, threads, events }`. The board gives `sample: false` and no events.
 
@@ -196,7 +198,7 @@ Pop-out:
 Overlay:
 - One root element `[data-overlay]`, always there. With nothing released it is empty and shows nothing.
 - **What is released.** An on-air file counts only if it called `CC.onair` exactly once and has a `projects` list. An entry counts only if its `project` and its `name` are both text that is not blank. If two entries that count have the same `name`, only the first counts. An entry that does not count never takes a name from a later one. `project` matches the board's project name exactly. A released project with no thread on the board shows Not known and is stale. If no entry counts, nothing is released.
-- **On-air pictures.** A `picture` counts only when the path, as written in the file, is `pictures/`, `sample/pictures/` or `board/pictures/` and then a file name, and nothing else. The file name starts with a letter or digit and has at most 80 characters: letters a to z and A to Z, digits, dots, dashes and underscores. It ends in `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg`, `.webm` or `.mp4` (in any case). So no subfolder, no space, no `..`, `/`, `\`, `%`, `?` or `#` in the name. Anything else shows no picture. Check the path before you make an address from it. Use the path itself as the `src`. Add no `?t=`.
+- **On-air pictures.** A `picture` counts only when the path, as written in the file, is `pictures/`, `sample/pictures/` or `board/pictures/` and then a file name, and nothing else. The file name starts with a letter or digit and has at most 80 characters: letters a to z and A to Z, digits, dots, dashes and underscores. It ends in `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.webm` or `.mp4` (in any case). So no subfolder, no space, no `..`, `/`, `\`, `%`, `?` or `#` in the name. Anything else shows no picture. Check the path before you make an address from it. Use the path itself as the `src`. Add no `?t=`.
 - **Nothing released: nothing at all.** No header, no title, no count, no panel, no border, no picture, no text, no `::before` or `::after` content. A clear page.
 - Only released projects are shown, in the order of the on-air file. `data-project`, `data-state` and `data-stale` on each row. `data-project` holds the on-air name, never the board name.
 - Each row shows the on-air name and the state word in a big chip, and the word stale under it when the row is stale. With `helpers`, the project helpers text. With `pictures`, the picture or clip its on-air entry names, if any. Never a picture from the board.

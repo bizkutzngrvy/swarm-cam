@@ -11,7 +11,7 @@ if (watching) {
     else continue;
     a.href = url.href;
   }
-} else if (!window.CCReader && location.hostname === '127.0.0.1') {
+} else if (!window.CCWorkspace && location.hostname === '127.0.0.1') {
   for (const a of document.querySelectorAll('a[href="package/overview.html"]')) {
     a.href = 'package/overview.html?live';
     if (!a.closest('#access')) a.textContent = 'My agents';
@@ -21,7 +21,7 @@ if (watching) {
 if (location.hostname === '127.0.0.1') {
   for (const a of document.querySelectorAll('footer a[href$=".md"]')) a.remove();
 }
-const personal = Boolean(window.CCReader);
+const personal = Boolean(window.CCWorkspace);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const workspace = el('open').href;
 const base = new URL('.',el('open').href);
@@ -111,7 +111,8 @@ function channel(name, tasks) {
   if (owner.feature) details.append(fact('Feature',owner.feature));
   details.append(fact('Thread',owner.title));
   const origin = part('span',null,'byline');
-  origin.append(fact('Platform',owner.tool),fact('Model',owner.model));
+  if (owner.tool) origin.append(fact('Platform',owner.tool));
+  if (owner.model) origin.append(fact('Model',owner.model));
   details.append(origin);
   if (personal) {
     details.append(CCPreviews.ageLabel(owner));
@@ -166,6 +167,9 @@ function draw() {
   links.forEach((link,i)=>{ if (wall.children[i]!==link) wall.insertBefore(link,wall.children[i] || null); });
   if (selected) [...wall.children].find(a=>a.querySelector('.caption strong')?.textContent===selected)?.focus({preventScroll:true});
   el('none').hidden = watching || rows.length !== 0;
+  for (const selector of ['.tools .actions','.report','#numbers','.goto.phone']) {
+    document.querySelector(selector).hidden = !rows.length;
+  }
   el('hint').textContent = !visible.length && rows.length ? 'No matches. Choose All or change a filter.' :
     'Select a project to see its threads and questions.';
   setPlaying(playing);
