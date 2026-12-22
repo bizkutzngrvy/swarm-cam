@@ -66,7 +66,7 @@ test('sub-agents become helpers of the thread at the top', async t => {
 
 test('errands of programs are left out', async t => {
   const w = world(t), dir = w.project('kite');
-  codex(w, dir, [x.start(n - MIN), x.user(n - MIN, 'Generate a concise title for this thread'), x.end(n - MIN, 'Kite')], { meta: { source: 'exec' } });
+  codex(w, dir, [x.start(n - MIN), x.user(n - MIN, 'Make a word for it'), x.end(n - MIN, 'Kite')], { meta: { source: 'exec' } });
   codex(w, dir, [x.start(n - MIN), x.user(n - MIN, 'Review this change'), x.end(n - MIN, 'Fine')], { meta: { thread_source: 'subagent', source: { subagent: 'review' } } });
   const feed = await w.read();
   assert.equal(feed.threads.length, 0);
@@ -87,15 +87,16 @@ test('a name from the list of threads is cleaned as well', async t => {
   const ids = names.map(() => codex(w, dir, [...begin, x.end(n - MIN, 'Ok.')]).id);
   w.file(path.join(w.codex, 'session_index.jsonl'), ids.map((id, i) => JSON.stringify({ id, thread_name: names[i] })).join('\n') + '\n');
   const feed = await w.read();
-  assert.deepEqual(feed.threads.map(x => x.title).sort(), ['Make a kite game', 'Use password=[hidden] for testing']);
+  assert.deepEqual(feed.threads.map(x => x.title).sort(), [`Session in kite, ${new Date(n - 60 * MIN).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ')}`, 'Use password=[hidden] for testing']);
   assert.ok(!/elephant|TESTBRANCH/.test(JSON.stringify(feed)));
 });
 
 test('the list of threads is not read through a link', { skip: process.platform === 'win32' }, async t => {
   const w = world(t), s = codex(w, w.project('kite'), [...begin, x.end(n - MIN, 'Ok.')]);
   const out = w.file(path.join(w.dir, 'list.jsonl'), JSON.stringify({ id: s.id, thread_name: 'LINKED-WORDS' }) + '\n');
+  fs.rmSync(path.join(w.codex, 'session_index.jsonl'));
   fs.symlinkSync(out, path.join(w.codex, 'session_index.jsonl'));
-  assert.equal((await w.read()).threads[0].title, 'Make a kite game');
+  assert.match((await w.read()).threads[0].title, /^Session in kite, /);
 });
 
 test('an error after a question or an answer is an error', async t => {
@@ -130,8 +131,9 @@ test('many helpers do not hide their thread', async t => {
 test('a real request is never taken for an errand', async t => {
   const w = world(t), dir = w.project('kite');
   codex(w, dir, [x.start(n - 9 * MIN), x.user(n - 9 * MIN, 'Create a title screen for my game'), x.end(n - MIN, 'Shall it be red or blue in the end?')]);
+  codex(w, dir, [x.start(n - 9 * MIN), x.user(n - 9 * MIN, 'Generate a summary of this transcript for the film crew'), x.end(n - 3 * MIN, 'Here it is.')]);
   codex(w, dir, [x.start(n - 9 * MIN), x.user(n - 9 * MIN, 'Plan my trip'), x.end(n - 2 * MIN, 'Which city do you want to start in?')], { meta: { source: 'exec' } });
-  assert.deepEqual((await w.read()).threads.map(x => x.title), ['Create a title screen for my game', 'Plan my trip']);
+  assert.deepEqual((await w.read()).threads.map(x => x.title), ['Create a title screen for my game', 'Plan my trip', 'Generate a summary of this transcript for the film crew']);
 });
 
 test('found, shown and left out agree when both tools share the board', async t => {
@@ -144,4 +146,29 @@ test('found, shown and left out agree when both tools share the board', async t 
   assert.deepEqual(feed.sources.map(s => [s.found, s.shown, feed.threads.filter(t => t.tool === s.tool).length]), [[40, 30, 30], [40, 30, 30]]);
   for (const s of feed.sources) assert.equal(s.note, '40 sessions in the last 24 hours. 10 with older activity are not shown');
   assert.match(out, /Codex: 40 sessions in the last 24 hours\. 10 with older activity are not shown\.\n {2}Shown: 30 done\./);
+});
+
+test('a new turn forgets the error of the one before', async t => {
+  const r = await one(t, [...begin, x.row('event_msg', n - 5 * MIN, { type: 'error', message: 'timeout' }), x.start(n - 3 * MIN), x.end(n - MIN, 'All is well.')]);
+  assert.deepEqual([r.t.state, r.t.doing], ['done', null]);
+});
+
+test('one session in two files is one row, the newest', async t => {
+  const w = world(t), dir = w.project('kite'), id = uuid();
+  const old = codex(w, dir, [...begin, x.end(n - 7 * MIN, 'Ok.')], { id });
+  fs.renameSync(old.file, old.file.replace('03-04-05', '03-04-06'));
+  codex(w, dir, [...begin, x.end(n - MIN, 'Shall I go on with the kite now?')], { id, at: n - 30 * MIN });
+  const feed = await w.read();
+  assert.deepEqual([feed.threads.map(x => x.state), feed.sources[1].found], [['asks'], 1]);
+});
+
+test('names go when the list of threads goes', async t => {
+  const w = world(t);
+  codex(w, w.project('kite'), [...begin, x.end(n - MIN, 'Ok.')]);
+  let clock = n;
+  const f = w.feed({ now: () => clock });
+  assert.equal((await w.read(f)).threads[0].title, 'Make a kite game');
+  fs.rmSync(path.join(w.codex, 'session_index.jsonl'));
+  clock += 3000;
+  assert.match((await w.read(f)).threads[0].title, /^Session in kite, /);
 });

@@ -257,7 +257,7 @@ export class Pictures {
         const ok = looks.get(c.root);
         if (!ok || c.rank < RANK.made && !within(ok.mtime, c.s)) continue;
         c.ok = ok;
-        c.late = ok.mtime > c.s.activity + 2 * MINUTE;
+        c.late = ok.mtime > c.s.activity;         // among those that had stopped, the one that was active last
         if (!best || better(c, best)) best = c;
       }
       best?.s.found.push(best.ok);

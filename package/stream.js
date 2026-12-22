@@ -82,9 +82,8 @@
     if (data.kind === 'clear' && Number.isSafeInteger(data.id) && data.id > revision) clear();
     const valid = current(data.kind === 'beat');
     if (!valid || data.kind === 'end') return closeLine(valid === null || data.blank);
-    if (data.kind === 'beat') {
-      port1.postMessage('here');
-    } else if (data.kind === 'frame') {
+    if (data.kind === 'beat') return;
+    if (data.kind === 'frame') {
       if (revision === data.id) paint(data.image);
       else data.image?.close();
     } else if (Number.isSafeInteger(data.id) && data.id > revision) {
@@ -96,10 +95,18 @@
   window.addEventListener('pagehide', () => { port1.postMessage('gone'); closeLine(); });
   document.addEventListener('freeze', () => closeLine(true));
   document.addEventListener('resume', () => closeLine(true));
+  // The visible window drives the heartbeat. A hidden desk can reply to
+  // messages even while the browser is throttling its timers.
+  let lastPing = performance.now();
   setInterval(() => {
     if (stopped) return;
     const valid = current();
-    if (!valid) closeLine(valid === null);
+    if (!valid) return closeLine(valid === null);
+    const now = performance.now();
+    if (now - lastPing >= 1200) {
+      lastPing = now;
+      port1.postMessage('here');
+    }
   }, 400);
   desk.postMessage({ready:key}, '*', [port2]);
 })();

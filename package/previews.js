@@ -23,6 +23,21 @@ window.CCPreviews = (() => {
     }
     element.src = base ? new URL(path(src),base).href : path(src);
   }
+  // A report can arrive before its picture. Retry only that media node
+  // while its fallback is still on the page. Leave adjacent players alone.
+  function loadWithRetry(element,src,fallback,onRetry,base) {
+    element.onerror = () => {
+      if (!element.isConnected) return;
+      element.replaceWith(fallback);
+      setTimeout(() => {
+        if (!fallback.isConnected) return;
+        fallback.replaceWith(element);
+        element.src = element.src;
+        if (element.tagName === 'VIDEO') onRetry();
+      },30000);
+    };
+    load(element,src,base);
+  }
   function media(rows) {
     return rows.flatMap(owner => (owner.makes || [])
       .filter(m => CCReader.clean.picture(m.src) || livePath(m.src))
@@ -59,5 +74,5 @@ window.CCPreviews = (() => {
       if (label.textContent!==value) label.textContent=value;
     }
   },15000);
-  return {media,latest,ageLabel,load,livePath};
+  return {media,latest,ageLabel,load,loadWithRetry,livePath};
 })();

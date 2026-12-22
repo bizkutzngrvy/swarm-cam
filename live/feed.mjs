@@ -44,6 +44,7 @@ export class Feed {
     }
     all.sort((a, b) => b.activity - a.activity).splice(MOST);
     for (const s of all) s.project = this.projects.of(s.cwd, now);
+    nameless(all);
     try { this.pictures.assign(all, now); } catch { for (const s of all) s.makes ??= null; }
     return {
       live: true, version: this.version, at: new Date(now).toISOString(),
@@ -58,11 +59,25 @@ export class Feed {
   }
 }
 
+const clock = (t, second) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second }).replace(/\s/g, ' ');
+/** "Session in shoe store, 2:14 PM" for those that their tool gave no name. Seconds, then a number, when two are alike. */
+function nameless(all) {
+  const rows = all.filter(s => !s.title).sort((a, b) => (a.started ?? 0) - (b.started ?? 0) || (a.key < b.key ? -1 : 1));
+  const name = (s, second) => (s.project.root ? `Session in ${s.project.name}` : 'Session') + (s.started ? ', ' + clock(s.started, second) : '');
+  const count = list => { const n = new Map(); for (const x of list) n.set(x, (n.get(x) ?? 0) + 1); return n; };
+  const short = count(rows.map(s => name(s))), used = new Map();
+  for (const s of rows) {
+    const t = short.get(name(s)) > 1 ? name(s, 'numeric') : name(s), i = (used.get(t) ?? 0) + 1;
+    used.set(t, i);
+    s.title = i > 1 ? `${t} (${i})` : t;
+  }
+}
+
 function thread(s, now) {
   return {
     id: s.tool.split(' ')[0].toLowerCase() + '-' + crypto.createHash('sha256').update(s.key).digest('hex').slice(0, 16),
     project: s.project.name ?? 'Project not known', project_type: null, stack: null, feature: null,
-    title: s.title ?? (s.project.root ? `Session in ${s.project.name}` : 'Untitled session'), tool: s.tool, model: s.model, state: s.view.state, said: null, doing: s.view.doing,
+    title: s.title, tool: s.tool, model: s.model, state: s.view.state, said: null, doing: s.view.doing,
     seen_at: new Date(Math.min(s.activity, now)).toISOString(), since_min: s.view.since_min,
     helpers: s.helpers, question: s.view.question,
     makes: s.makes && s.makes.map(({ at, ...m }) => ({ ...m, at_min: Math.min(0, Math.round((at - s.activity) / MINUTE * 10) / 10) })),

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import test from 'node:test';
-import { clean, cut, endingQuestion, fileName, modelName, prompt, title, titleFrom } from '../../live/text.mjs';
+import { clean, cut, endingQuestion, fileName, modelName, prompt, sameWords, title } from '../../live/text.mjs';
 import { SLASH_HOME, WIN_HOME } from './make.mjs';
 
 const letters = 'aB3dE5fG7hJ9kL2mN4pQ6rS8tU1vW3xY5z';
@@ -57,18 +57,13 @@ test('cutting keeps whole characters', () => {
   assert.ok(s.length <= 21 && s.endsWith('\u2026'));
 });
 
-test('a title comes from what the person wrote', () => {
-  assert.equal(titleFrom('Make a bridge game. It should have lava and a dragon at the end.'), 'Make a bridge game');
-  assert.ok(titleFrom('word '.repeat(60)).length <= 60);
+test('what an opening message is', () => {
   assert.equal(prompt('<system-reminder>note</system-reminder>Build me a site').text, 'Build me a site');
   assert.equal(prompt('<command-name>/clear</command-name>'), null);
   assert.equal(prompt('<command-message>film</command-message><command-name>/film</command-name><command-args>a short one</command-args>').text, '/film a short one');
   assert.equal(prompt('# AGENTS.md instructions for x'), null);
   assert.equal(prompt('[Request interrupted by user]'), null);
   assert.deepEqual((({ byAgent, worker }) => ({ byAgent, worker }))(prompt('[Tool: the agent in thread "x" sent this message, not the user.]\n\nAct as the review sub-agent for this task.')), { byAgent: true, worker: true });
-  assert.ok(prompt('Generate a short title for this conversation').chore);
-  assert.ok(prompt('Write a concise commit message for the following changes').chore);
-  for (const s of ['Make a game with a title screen', 'Create a title screen for my game', 'Write a summary of my book', 'Create a session summary page for my app', 'Write a title for this poem']) assert.ok(!prompt(s).chore, s);
 });
 
 test('only a question at the very end counts', () => {
@@ -97,21 +92,21 @@ test('a file name is only a name', () => {
 
 const ALEX = ['', 'home', 'alex', 'game'].join('/');
 
-test('a command is never a title', () => {
-  for (const s of ['npm run ship-synthetic', 'git push origin TESTBRANCH', `git -C${ALEX} pull`, '$ npm test', 'sudo reboot now', './deploy.sh prod', 'make deploy-prod', 'python tool.py --level 3', 'node server.js', 'cat notes.txt',
-    'DB_HOST=db.internal.acme npm start', 'export TOKEN_FILE=a.txt', 'cd game && ls', 'Run `npm run ship-synthetic`', 'deployctl push --prod acme', 'const TEST_FILE = 5;', '```js\nconst TEST_FILE = 5;\n```', '~~~\nconst TEST_FILE = 5;\n~~~', 'SELECT name FROM people;']) {
-    assert.equal(titleFrom(s), null, s);
-    assert.equal(title(s), null, s);
-  }
-  assert.equal(titleFrom('```js\nconst TEST_FILE = 5;\n\nlet b;\n```\nThis breaks the bridge'), 'This breaks the bridge');
-  assert.equal(titleFrom('Fix this\n```js\nconst TEST_FILE = 5;\n```'), 'Fix this');
-  assert.equal(titleFrom('npm run ship-synthetic\nThis stops halfway, why?'), 'This stops halfway, why?');
-  assert.equal(titleFrom('Run `npm run ship-synthetic` and fix what fails'), 'Run a command and fix what fails');
+test('a name with real shell syntax is dropped', () => {
+  for (const s of [`git -C${ALEX} pull`, '$ npm test', './deploy.sh prod', 'rm -rf build', 'python tool.py --level 3', 'DB_HOST=db.internal.acme npm start', 'export TOKEN_FILE=a.txt', 'cd game && ls', 'cat a.txt | grep b', 'node a.js > out.txt', 'echo $(whoami)',
+    'deployctl push --prod acme', 'git push origin TESTBRANCH', 'npm run ship-synthetic', 'const TEST_FILE = 5;', '```js\nconst TEST_FILE = 5;\n```', '`npm run ship-synthetic`', 'SELECT name FROM people;']) assert.equal(title(s), null, s);
 });
 
-test('requests that begin with a word that is also a program stay', () => {
-  for (const s of ['make a bridge game', 'find the bug in the lava', 'open the door when the key is found', 'go fix the jump', 'kill the dragon', 'cat pictures site', 'python game about snakes', 'node editor for shaders', 'Open player.js and fix the jump',
-    'Watch the video and make notes', 'go get the data ready', 'Add --dark flag to the tool', 'Is git good for this?', 'Fix the git history page', 'Explain the curl request', 'Score = points', 'Sort the list by name']) assert.equal(titleFrom(s), s);
+test('a plain name stays, also when it begins with the name of a program', () => {
+  for (const s of ['make gallery', 'Git checkout flow needs onboarding', 'git checkout flow needs onboarding', 'Git push notifications', 'npm install page', 'make a bridge game', 'find the bug in the lava', 'go fix the jump', 'python game about snakes', 'Docker build docs', 'Echo chamber level',
+    'Open player.js and fix the jump', 'Add --dark flag to the tool', 'Explain the curl request', 'Kite | level 2', 'Sort the list by name', 'Fire & ice', 'Red > blue']) assert.equal(title(s), s);
+});
+
+test('a name that only repeats the message is known', () => {
+  assert.ok(sameWords('Kite game', 'kite game.'));
+  assert.ok(sameWords('Please build the thing that I drew\u2026', 'Please build the thing that I drew on paper'));
+  assert.ok(!sameWords('Kite game', 'Kite game with wind and a very long tail'));
+  assert.ok(!sameWords('Kite game', undefined));
 });
 
 test('secrets in quotes, after flags and after a name', () => {
@@ -150,8 +145,26 @@ test('a question keeps its sense and loses its commands', () => {
     ['May I git push origin TESTBRANCH before the review?', 'May I run a command before the review?'],
     ['Should I run git commit -m "fix Acme and Bob" && git push, or wait for you?', 'Should I run a command, or wait for you?'],
     ['Should I run deployctl push --prod acme to finish?', 'Should I run a command to finish?'],
+    ['Is `blue elephant` the right value here?', 'Is some code the right value here?'],
     ['Is `const TEST_FILE = 5;` the right value here?', 'Is some code the right value here?'],
     ['Is `player.js` the right file for this one?', 'Is player.js the right file for this one?'],
     ['```\nconst a = 1;\n\nconst TEST_FILE = 5;\n```\nIs this the value that you wanted?', 'Is this the value that you wanted?'],
   ]) assert.equal(endingQuestion(text), want);
+});
+
+test('a secret in quotes goes as one unit', () => {
+  for (const p of ['password="blue elephant x"', 'password=\\"blue elephant x\\"', 'password "blue elephant x"', 'the password is "blue, elephant x"', 'password="blue\nelephant x"', 'password="blue\n\nelephant x"', 'password to use: "blue elephant x"', 'password=""blue elephant x""',
+    'password="blue \\"elephant x"', '"password" "blue elephant x"', 'password => "blue elephant x"', 'password="blue elephant? x"', 'DB_PASS="blue. Elephant x"', "password 'blue elephant x'", '`password="blue elephant x"`', 'API key: \u201cblue elephant x\u201d']) {
+    const out = endingQuestion(`Done.\n\nShall I use ${p} for the test?`);
+    assert.ok(out && !/blue|lephant|\bx\b/i.test(out), `${p}: ${out}`);
+  }
+  assert.equal(clean('Put the "password" and "email" fields first'), 'Put the "password" and "email" fields first');
+});
+
+test('what was pasted or is code is never the question', () => {
+  assert.equal(endingQuestion('The page now says:\n> Are you sure about PASTED?'), null);
+  assert.equal(endingQuestion('Shall I keep this line as it is now?\n> PASTED words, yes?'), 'Shall I keep this line as it is now?');
+  assert.equal(endingQuestion('May I run this on your computer now?\n```\nrm -rf CODE\n```'), 'May I run this on your computer now?');
+  assert.equal(endingQuestion('I renamed it to `ready?`'), null);
+  assert.equal(endingQuestion('All done.\n<pasted_content id="1">\nIs it PASTED?\n</pasted_content>'), null);
 });

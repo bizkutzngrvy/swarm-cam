@@ -38,8 +38,8 @@ Pick whichever way feels easiest.
 
 ### Option B: Paste one line (Mac, Windows, Linux)
 
-1. Open Terminal (Mac or Linux) or Command Prompt (Windows).
-2. Paste this line and press Enter (the long line is normal):
+1. Open Terminal (Mac or Linux) or Command Prompt (Windows). On Windows, PowerShell may answer "running scripts is disabled"; Command Prompt works.
+2. Paste this line and press Enter. The long line is normal, and so is a line starting with `npm warn`:
 
 ```sh
 npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz
@@ -54,7 +54,7 @@ npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases
    - **Mac:** Double-click the ZIP file.
    - **Windows:** Right-click the ZIP file and choose **Extract All**.
 3. Start Swarm Cam from inside the unzipped folder:
-   - **Mac (macOS 15 and newer):** On an older Mac, right-click the file, choose **Open**, then **Open** again.
+   - **Mac:** These steps are for macOS 15 and newer. (On an older Mac, right-click the file, choose **Open**, then **Open** again.)
      1. Double-click `Start Swarm Cam.command`.
      2. macOS blocks downloaded scripts that are not notarized and shows a warning saying Apple could not verify `Start Swarm Cam.command` is free of malware. Click **Done** (do not click **Move to Trash**).
      3. Open **Apple menu > System Settings**, click **Privacy & Security** in the sidebar, and scroll down to **Security**.
@@ -100,9 +100,9 @@ Put any option after the start line (for example `... swarm-cam.tgz --check`):
 
 1. Click the terminal or command window where Swarm Cam is running.
 2. Press `Ctrl+C` (or close that window).
-3. **You should see:** the command prompt return, and the browser tab show that the connection stopped. Nothing keeps running in the background.
+3. **You should see:** the command prompt return, and the browser tab show that the connection stopped.
 
-If your AI started it, there is no window: tell your AI "Stop Swarm Cam". It may also stop when you close that chat.
+If your AI started it, there is no window: tell your AI "Stop Swarm Cam". It may also stop when you close that chat. Once it is stopped, nothing is left running.
 
 ### Start it again
 
@@ -174,7 +174,7 @@ Live agent data never goes to the audience window by itself. Keep the main Swarm
 1. On the board, choose **More**, then **Stream desk**.
 2. Click **Open audience window** (allow the pop-up if your browser asks). **You should see:** a completely blank window.
 3. In OBS or your streaming software, add a window capture for **only** that audience window. Crop out the browser address bar and tabs, and never capture your whole desktop.
-4. Back in the private **Stream desk**, pick the still picture or silent clip you want viewers to see (and optional project words if you want them).
+4. Back in the private **Stream desk**, click **Choose media** and pick a picture or silent clip file from your computer.
 5. Click **Review for air**. Read every single word and watch the full clip from start to finish. Make sure no private text, file name, or key appears inside the picture itself.
 6. Click **Show on air**. **You should see:** that exact approved preview appear in the audience window.
 7. Click **Clear now** anytime to go blank immediately, or **Take a break** to show "Back in a moment". Closing Stream desk also clears the audience window. Before going live, practice clicking **Clear now** and hiding the source in OBS.

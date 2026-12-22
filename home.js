@@ -1,5 +1,6 @@
 'use strict';
 const el = id => document.getElementById(id);
+const loopback = location.protocol === 'http:' && ['127.0.0.1','localhost'].includes(location.hostname);
 const watching = Boolean(window.CCWorkspace?.live);
 if (watching) {
   document.querySelector('.mast a[href="#setup"]').href = '../index.html?live#setup';
@@ -11,14 +12,14 @@ if (watching) {
     else continue;
     a.href = url.href;
   }
-} else if (!window.CCWorkspace && location.hostname === '127.0.0.1') {
+} else if (!window.CCWorkspace && loopback) {
   for (const a of document.querySelectorAll('a[href="package/overview.html"]')) {
     a.href = 'package/overview.html?live';
     if (!a.closest('#access')) a.textContent = 'My agents';
   }
 }
 // The local program serves the application and guides, not root repository files.
-if (location.hostname === '127.0.0.1') {
+if (loopback) {
   for (const a of document.querySelectorAll('footer a[href$=".md"]')) a.remove();
 }
 const personal = Boolean(window.CCWorkspace);
@@ -94,8 +95,7 @@ function channel(name, tasks) {
       const poster = CCPreviews.media([source.owner]).find(m=>/^(sample|board)\/pictures\/[\w-]+\.jpg$/.test(m.src));
       if (poster) picture.poster = new URL(poster.src,base).href;
     } else picture.alt = source.label || name;
-    picture.onerror = () => picture.replaceWith(fallback);
-    CCPreviews.load(picture,source.src,base);
+    CCPreviews.loadWithRetry(picture,source.src,fallback,()=>setPlaying(playing),base);
     frame.append(picture);
   } else frame.append(fallback);
   const owner = source?.owner || tasks[0];

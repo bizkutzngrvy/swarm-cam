@@ -47,6 +47,12 @@ export class Track {
     return null;
   }
 
+  /** Is this event from the future? It is passed over before it changes anything. */
+  ahead(v) { return this.when(v) === null && when(v) !== null; }
+
+  /** What is known now, to be put back when a newer reading finds nothing at all. */
+  keep() { const was = { ...this }; return () => Object.assign(this, was); }
+
   says(text) { this.last = own(withoutBlocks(text.slice(-60000)).slice(-6000)); }
 
   touch(t) { if (t && t > (this.activity ?? 0)) this.activity = t; }

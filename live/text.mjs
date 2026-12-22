@@ -15,11 +15,13 @@ const VALUE = String.raw`(?:"[^"\n]*(?:"|$)|'[^'\n]*(?:'|$)|\u201c[^\u201d\n]*(?
 const WORDS = String.raw`(?:pass(?:words?|wd|phrase|code)?|pwd?|pin|secrets?|tokens?|cookie|credentials?|api[ _-]?key|access[ _-]?key|private[ _-]?key|session[ _-]?(?:id|key)|dsn)`;
 // "password: hunter2", "API_KEY=abc", "the token is abc 123". The word stays, the value goes.
 const NAMED = [
+  // In quotes, however it is said and written: it goes as one unit, with the line ends and the marks in it.
+  new RegExp(String.raw`(\b(?:[A-Za-z0-9]+[_-])*${WORDS}(?:[_-][A-Za-z0-9]+)*(?:\\?["'\x60])?\s*(?:(?:=>|:=|=|:|[-\u2013]|is|was|of|to\s+be|to\s+use)\s*){0,3}(?<=[\s=:>\u2013-]))(?:\\"(?:[^"\\]|\\[^"]){0,300}\\"|"+(?:[^"\\]|\\.){1,300}"+|'(?:[^'\\]|\\.){1,300}'|\u201c[^\u201d]{0,300}\u201d|\x60[^\x60]{1,300}\x60)`, 'gis'),
   new RegExp(String.raw`(<([\w-]*${WORDS}[\w-]*)>)[^<]+(?=<\/\2>)`, 'gi'),
-  /(\b(?:password|passcode|passphrase|passwd|pwd?)s?:\s+)(?!["'\x60\u201c(])(?:(?![.!?]+(?:\s|$))[^\n,;])+/gi,
+  /(\b(?:password|passcode|passphrase|passwd|pwd?)s?:\s+)(?!["'\x60\u201c(]|\[hidden\])(?:(?![.!?]+(?:\s|$))[^\n,;])+/gi,
   new RegExp(String.raw`(--?(?:[A-Za-z0-9]+[_-])*(?:${WORDS}|auth)(?:[_-][A-Za-z0-9]+)*(?:\s*=\s*|\s+))${VALUE}`, 'gi'),
   new RegExp(String.raw`(\b(?:[A-Za-z0-9]+[_-])*${WORDS}(?:[_-][A-Za-z0-9]+)*["']?\s*(?:=|:)\s*)${VALUE}`, 'gi'),
-  /(\b(?:password|passcode|passphrase|pin|secret|token|api[ _-]?key)\s+(?:is|was)\s+)(?:(?![.!?]+(?:\s|$))[^\n,;])+/gi,
+  /(\b(?:password|passcode|passphrase|pin|secret|token|api[ _-]?key)\s+(?:is|was)\s+)(?!\[hidden\])(?:(?![.!?]+(?:\s|$))[^\n,;])+/gi,
   /(\b(?:password|passcode|passphrase|pin|secret|token|api[ _-]?key)\s+(?:[-\u2013]\s+)?)(?=[^\s?!,;]*\d)[^\s?!,;]+/gi,
 ];
 // NAME=value and "--host db.internal": what a setting is called may be seen, what it holds may not.
@@ -71,13 +73,12 @@ function maskCommands(text) {
 }
 
 const CODE_LINE = /^\s*(?:(?:export\s+)?(?:const|let|var)\s+[\w${},\s[\]]+=|import\s.+\sfrom\s+["']|import\s*\{|#include\s*<|(?:async\s+)?function\s+\w+\s*\(|def\s+\w+\s*\(|(?:SELECT\s.+\sFROM|INSERT\s+INTO|UPDATE\s+\S+\s+SET|DELETE\s+FROM|(?:CREATE|DROP|ALTER)\s+(?:TABLE|DATABASE))\s)|[;{]\s*$|=>|\(\)\s*[;{]/;
-const NAME_ONLY = /^(?:[\w.@/+#:~\\-]+|[\p{L}\p{N}][\p{L}\p{N} .,'!?&:-]*)$/u;
-/** What stands between two ` marks: a name stays, a command or a piece of code does not. */
+/** What stands between two ` marks: one word such as a file name stays, a command or a piece of code does not. */
 function inline(code) {
   const c = code.trim();
   if (/^(?:export\s+)?[A-Za-z_][\w.-]*=\S+$/.test(c)) return c;      // a setting: its value is hidden with the others
   if (maskCommands(c) !== c || commandStart(c)) return 'a command';
-  return NAME_ONLY.test(c) ? c : 'some code';
+  return /^[\p{L}\p{N}_.@/+#:~\\-]+$/u.test(c) ? c : 'some code';
 }
 
 /** Text without its blocks of code. A block leaves a mark, so that a message that ends in one is known. */
@@ -88,11 +89,12 @@ export function withoutBlocks(text) {
 }
 
 const VERBS = /^(?:add|use|make|check|remove|support|fix|try|run|pass|set|why|what|when|how|the|does|do|should|can|is|it|implement|document|rename|change|handle|allow|drop|test|show|explain|please|help|let|i|we|a|an|and)$/i;
-/** Is a whole line meant for a terminal? Stricter than inside a sentence, where most of these are plain words. */
+/** Real shell syntax: a prompt, a flag after a program, a setting in front, a pipe, or one of the two lines that need none of these. */
 function commandStart(line) {
-  const s = line.replace(/^\s*(?:[$%>\u276f]\s+)+/, '').trim();
-  if (/^\.{1,2}[\\/]\S/.test(s) || /^(?:export|set|env)\s+[A-Za-z_]\w*=/.test(s) || /^[A-Z_][A-Z0-9_]*=\S*(?:\s|$)/.test(s)) return true;
-  if (/^make\s+[\w:./-]+$/.test(s) || /^(?:ls|cd|pwd|whoami|env)$/.test(s) || /(?:^|\s)(?:&&|\|\|)\s|\$\(/.test(s)) return true;
+  const s = line.replace(/^\s*[$%>\u276f]\s+/, '').trim();
+  if (s !== line.trim() && /^[$%\u276f]/.test(line.trim()) || /^\.{1,2}[\\/]\S/.test(s) || /^(?:export|set|env)\s+[A-Za-z_]\w*=/.test(s) || /^[A-Z_][A-Z0-9_]*=\S*(?:\s|$)/.test(s)) return true;
+  if (/\s(?:&&|\|\|)\s|\$\(|\s\d?>{1,2}\s?[\w./-]+\.\w+$|\|\s*(?:grep|jq|sed|awk|head|tail|sort|wc|xargs|tee|less|sh|bash|python3?|node)\b/.test(s)) return true;
+  if (/^(?:npm|pnpm|yarn|bun) run [\w:.-]+$/.test(s) || /^git (?:push|pull|fetch) [\w.-]+ [\w./-]+$/.test(s)) return true;
   const first = /^([a-z][\w.-]*)(?:\s+[\w./:@=-]+){0,3}?\s+--?[A-Za-z]/.exec(s)?.[1];
   return !!first && !VERBS.test(first);
 }
@@ -175,15 +177,15 @@ function remember(work) {
   };
 }
 
-/** One line of safe text, or null. */
-export function clean(text, max = 160) {
+/** One line of safe text, or null. `commands`: whether words that read like a command inside a sentence go away too. */
+export function clean(text, max = 160, commands = true) {
   if (typeof text !== 'string') return null;
   let s = text.length > READ ? text.slice(0, READ).replace(/\S+$/, '') : text;
   s = hideSecrets(withoutBlocks(s)).split('\n').map(l => (CODE_LINE.test(l) ? 'some code' : l)).join('\n')
     .replace(/`([^`\n]+)`/g, (_, code) => inline(code))
     .replace(/<\/?[A-Za-z][^<>\n]{0,300}>/g, ' ')
     .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/g, '$1');
-  s = maskCommands(s).replace(/\b(I|you|we|please) a command\b/gi, '$1 run a command').replace(/(\bsome code)(?:\s+some code)+/g, '$1');
+  s = (commands ? maskCommands(s) : s).replace(/\b(I|you|we|please) a command\b/gi, '$1 run a command').replace(/(\bsome code)(?:\s+some code)+/g, '$1');
   for (const r of SETTINGS) s = s.replace(r, (_, name) => name + HIDDEN);
   s = hidePaths(s)
     .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ue000\ufeff]+/g, ' ')
@@ -200,11 +202,10 @@ const AGENT_SENT = /^\s*\[[^\]\n]{0,300}\bagent\b[^\]\n]{0,300}\bsent this messa
 const HISTORY = /^\s*\[Historical [^\]\n]{0,300}\]\s*/;
 const NOT_A_PROMPT = /^\s*(?:Context handoff \(|# AGENTS\.md instructions|This session is being continued from a previous conversation|\[Request interrupted|Caveat: The messages below)/;
 const WORKER = /^(?:Act as|You are) (?:the|an?) [\w -]{1,40}sub-?agent\b/i;
-const HOUSEKEEPING = /^(?=[^\n]{0,300}\b(?:titles?|names?|commit messages?|summary|descriptions?)\b)(?:Please )?(?:generate|write|create|suggest|summari[sz]e|come up with|you (?:are|generate|write|name|create))\b[^\n]{0,200}\b(?:this|the|following|above|user'?s?)\s+(?:[\w-]+\s+)?(?:conversation|thread|session|chat|transcript|changes|diff|messages?|prompt)\b/i;
 
 /**
- * What an opening message is: { text, byAgent, worker, chore } or null when no person or agent wrote it.
- * byAgent: the record itself says an agent sent it. worker: it starts a sub-agent. chore: its words ask for the title of a conversation or the like.
+ * What an opening message is: { text, byAgent, worker } or null when no person or agent wrote it. It never leaves this program.
+ * byAgent: the record itself says an agent sent it. worker: it starts a sub-agent.
  */
 export function prompt(raw) {
   if (typeof raw !== 'string') return null;
@@ -220,38 +221,41 @@ export function prompt(raw) {
   const byAgent = AGENT_SENT.test(s);
   s = s.replace(AGENT_SENT, '').replace(/^\s*(?:\[(?:Image|Pasted text)[^\]\n]*\]\s*)+/i, '').trim();
   if (!s) return null;
-  return { text: own(s.slice(0, 4000)), byAgent, worker: byAgent && WORKER.test(s), chore: HOUSEKEEPING.test(s) };
+  return { text: own(s.slice(0, 4000)), byAgent, worker: byAgent && WORKER.test(s) };
 }
 
 const EMPTY = /\b(?:a command|some code|run|execute|then|and|or|now|please)\b|\[hidden\]|\b[\w.-]+=/gi;
-/** A name for a session, or null when it is only a command or a piece of code. */
+/** The name that a tool keeps for a session, made safe, or null when it is a command or a piece of code. */
 export const title = remember((text, max = 160) => {
   if (typeof text !== 'string') return null;
   const s = withoutBlocks(text).trim();
   if (commandStart(s.split('\n')[0])) return null;
-  const out = clean(s, max);
+  const out = clean(s, max, false);
   return out && /[\p{L}\p{N}]/u.test(out.replace(EMPTY, '')) ? out : null;
 });
 
-/** A short title from the first thing that was asked: the first line that says something. */
-export const titleFrom = remember(text => {
-  for (const l of withoutBlocks(String(text).slice(0, 20000)).split('\n')) {
-    const line = title(l.replace(/^\s*(?:[-*>]|\d+[.)])\s+/, ''), READ);
-    if (!line || !/[\p{L}\p{N}]{2}/u.test(line)) continue;
-    const sentence = /^(.{12,60}?[.!?\u3002\uff01\uff1f])(?:\s|$)/u.exec(line)?.[1];
-    return cut((sentence ?? line).replace(/[.\u3002]$/, ''), 60);
-  }
-  return null;
-});
+const plain = text => String(text ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+/** Is a name only the message that was typed, or the beginning of it? Then it is no name. */
+export function sameWords(name, typed) {
+  const a = plain(name), b = plain(typed);
+  return !!a && (a === b || a.length >= 20 && b.startsWith(a));
+}
 
-/** The question at the very end of a message, or null when it does not end in one. */
+/** The first of the names that may be shown, or null. */
+export function firstName(names, typed) {
+  for (const n of names) { const t = title(n); if (t && !sameWords(n, typed)) return t; }
+  return null;
+}
+
+const PASTED = /<(pasted[\w-]*|quote|blockquote|document)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/gi;
+/** The question at the very end of a message, or null when it does not end in one. Code and pasted words do not count. */
 export const endingQuestion = remember(text => {
   if (typeof text !== 'string' || !text.trim()) return null;
-  const tail = withoutBlocks(text).slice(-READ).trim();
-  if (tail.endsWith(BLOCK)) return null;
-  const last = tail.split(/\n\s*\n|\n(?=\s*(?:[-*#>]|\d+[.)])\s)|\ue000/).filter(p => p.trim()).pop() ?? '';
-  if (!/[?\uff1f\u061f][\s)\]"'*_`\u201d\u2019\u00bb]*$/.test(last)) return null;
-  const line = clean(last.replace(/^\s*(?:[-*>]|\d+[.)])\s+/, ''), READ);
+  // Secrets go before the text is taken apart. One that runs over a line end would leave a half.
+  const own = hideSecrets(withoutBlocks(text).replace(PASTED, '\n').replace(/^[ \t]*>.*$/gm, '').slice(-6000)).replaceAll(BLOCK, '\n\n').slice(-READ).trim();
+  const last = own.split(/\n\s*\n|\n(?=\s*(?:[-*#]|\d+[.)])\s)/).filter(p => p.trim()).pop() ?? '';
+  if (!/[?\uff1f\u061f][\s)\]"'*_\u201d\u2019\u00bb]*$/.test(last.replace(/`[^`\n]*`/g, 'x'))) return null;
+  const line = clean(last.replace(/^\s*(?:[-*]|\d+[.)])\s+/, ''), READ);
   if (!line) return null;
   const parts = line.split(/(?<=[.!?\u3002\uff01\uff1f\u061f]["')\]\u201d\u2019]?)\s+/u);
   let q = parts.pop();

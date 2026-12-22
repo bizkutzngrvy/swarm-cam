@@ -117,7 +117,7 @@
     var source = o.source === 'sample' ? 'sample' : 'board';
     var refresh = Math.max(1, Math.min(60, Math.round(num(o.refresh) || 3)));
     var frame, failures = 0;
-    var local = source === 'board' && location.protocol === 'http:' && location.hostname === '127.0.0.1';
+    var local = source === 'board' && location.protocol === 'http:' && ['127.0.0.1','localhost'].includes(location.hostname);
     var good = new Map(), stopped = false, going = false, started = false, timer = null;
 
     function problem(notes) { if (o.onproblem) o.onproblem(notes); }

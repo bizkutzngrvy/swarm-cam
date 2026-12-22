@@ -69,7 +69,7 @@ Live mode reads your Claude Code and Codex sessions directly, so upgrading `npx`
 Open [Stream desk](../package/desk.html) from Swarm Cam. Keep the desk on your private monitor. Open the audience window and check that it is completely blank. Allow the pop-up if asked. Practice before capturing anything.
 
 1. Pick a still image or silent clip with **Choose media** (or ask your AI to prepare a clean copy for you to review on Stream desk). A saved suggestion in `package/onair.js` is only a private reminder; it never puts anything on air by itself.
-2. To include optional words, pick a thread from your board or the example and choose **Add project**. Turn on **What is behind a change** only if you want those listed details included. Drafting notes here never sends instructions to an agent.
+2. To include optional words, pick a thread from **My reports** or the example and choose **Add project**. Sessions Swarm Cam found by itself are not listed here. Turn on **What is behind a change** only if you want those listed details included. Drafting notes here never sends instructions to an agent.
 3. Press **Review for air**. Read every word and watch the entire clip. Cancel to remove anything sensitive. Press **Show on air** to send that exact approved copy to the audience window. Later changes require a new review and release.
 4. Capture only the audience window in your streaming software. Press **Clear now** to go blank immediately, or **Take a break** to show "Back in a moment". Closing the desk also clears the audience window. Hide the capture source first when you need an instant cut.
 

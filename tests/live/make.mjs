@@ -31,15 +31,23 @@ export function world(t) {
     },
     feed: (o = {}) => new Feed({ version: '9.9.9', home: path.join(dir, 'home'), readers: [new Claude({ folder: w.claude }), new Codex({ folder: w.codex })], ...o }),
     /** The feed at a moment, as the page gets it. */
-    async read(f = w.feed()) { return JSON.parse(JSON.stringify(await f.read())); },
+    async read(f = w.feed()) { return JSON.parse(JSON.stringify(await f.read()).replaceAll(NAMED, '')); },
   };
   return w;
 }
 
+// Titles come only from the names that the tools keep. The fixtures get one made from the first message, so that a test can
+// tell its sessions apart. The mark shows that it is the name and not the message. w.read() takes it off again.
+export const NAMED = ' (named)';
+const nameFrom = text => String(text).replace(/^\[[^\]]*\]\s*/, '').replace(/<([\w-]+)>.*?<\/\1>/gs, '').trim().replace(/\.$/, '') + NAMED;
+
 const lines = list => list.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join('\n') + '\n';
 
 // ---- Claude Code
-export function claude(w, cwd, list, { id = uuid(), entry = 'cli', at, end = '' } = {}) {
+export function claude(w, cwd, list, { id = uuid(), entry = 'cli', at, end = '', name } = {}) {
+  const said = list.find(m => m?.type === 'user' && typeof m.message?.content === 'string' && !m.isMeta)?.message.content;
+  if (name === undefined && said && !list.some(m => m?.bare)) name = nameFrom(said);
+  if (name) list = [c.made(name, id), ...list];
   const base = { isSidechain: false, userType: 'external', entrypoint: entry, cwd, sessionId: id, version: '2.1.0' };
   const file = path.join(w.claude, 'projects', 'folder-' + crypto.createHash('md5').update(cwd).digest('hex').slice(0, 8), id + '.jsonl');
   w.file(file, lines(list.map(x => (typeof x === 'string' || x.bare ? x.bare ?? x : { ...base, uuid: uuid(), ...x }))) + end, at);
@@ -65,7 +73,10 @@ export function note(w, session, status, at, pid = process.pid) {
 }
 
 // ---- Codex
-export function codex(w, cwd, list, { id = uuid(), at, meta = {}, end = '' } = {}) {
+export function codex(w, cwd, list, { id = uuid(), at, meta = {}, end = '', name } = {}) {
+  const said = list.filter(m => m?.payload?.role === 'user' && Array.isArray(m.payload.content)).map(m => m.payload.content[0].text).find(t => !t.startsWith('#'));
+  if (name === undefined && said) name = nameFrom(said);
+  if (name) { fs.mkdirSync(w.codex, { recursive: true }); fs.appendFileSync(path.join(w.codex, 'session_index.jsonl'), JSON.stringify({ id, thread_name: name }) + '\n'); }
   const file = path.join(w.codex, 'sessions', '2030', '01', '02', `rollout-2030-01-02T03-04-05-${id}.jsonl`);
   const first = { timestamp: iso(Date.now() - 60 * MIN), type: 'session_meta', payload: { id, timestamp: iso(Date.now() - 60 * MIN), cwd, originator: 'codex_cli_rs', source: 'cli', thread_source: 'user', ...meta } };
   w.file(file, lines([first, ...list]) + end, at);

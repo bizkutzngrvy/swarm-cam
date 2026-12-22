@@ -161,8 +161,8 @@ el('motion').onclick=()=>{playing=!playing;syncMotion();};
 reduced.onchange=()=>{playing=!reduced.matches;syncMotion();};
 function frame(item,compact=false) {
   const box=node('span','frame');
-  const fallback=()=>box.replaceChildren(node('span','missing','No preview'));
-  if (!item) {fallback();return box;}
+  const fallback=node('span','missing','No preview');
+  if (!item) {box.append(fallback);return box;}
   const movie=/\.(webm|mp4)$/i.test(item.src);
   const pic=node(movie?'video':'img');
   if (movie) {
@@ -170,7 +170,7 @@ function frame(item,compact=false) {
     pic.setAttribute('aria-label',item.label||item.owner.project);
     if(compact) {pic.preload='metadata';pic.dataset.still='true';}
   } else pic.alt=item.label || item.owner.project;
-  pic.onerror=fallback;CCPreviews.load(pic,item.src);
+  CCPreviews.loadWithRetry(pic,item.src,fallback,syncMotion);
   box.append(pic);
   return box;
 }

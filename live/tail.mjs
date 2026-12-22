@@ -105,12 +105,13 @@ export function readHead(path, size, each, { skip, step = 256 * KB, max = 4 * MB
 const FAR = 8;                                    // how many times `most` is read in one go before older parts are given up
 
 /**
- * Follows the end of one record. `reset` and `line` belong to the reader that owns it. `seen` tells whether anything of use was read. `anew` is called when another
- * record lies in the same place, so that nothing of the old one stays.
+ * Follows the end of one record. `reset` and `line` belong to the reader that owns it. `seen` tells whether anything of use
+ * was read. `keep` remembers what is known and gives back the way to restore it. `anew` is called when another record lies in
+ * the same place, so that nothing of the old one stays.
  */
 export class Tail {
-  constructor(path, { line, reset, skip, enough, seen, anew = () => {}, first = 512 * KB, most = 8 * MB }) {
-    Object.assign(this, { path, line, reset, skip, enough, seen, anew, first, most, at: 0, mark: null, start: null, cut: false, lines: 0, good: 0 });
+  constructor(path, { line, reset, skip, enough, seen, keep = () => () => {}, anew = () => {}, first = 512 * KB, most = 8 * MB }) {
+    Object.assign(this, { path, line, reset, skip, enough, seen, keep, anew, first, most, at: 0, mark: null, start: null, cut: false, lines: 0, good: 0 });
   }
 
   /** Reads what is new. Returns true when something was read. */
@@ -121,7 +122,11 @@ export class Tail {
     const start = Buffer.from(readAt(this.path, 0, Math.min(st.size, 256)));
     const other = this.start !== null && (this.ino !== st.ino || st.size < this.size || !start.subarray(0, this.start.length).equals(this.start));
     if (other) { this.mark = null; this.anew(); }
-    if (this.mark === null || st.size - this.at > this.most * FAR) this.begin(st.size);
+    if (this.mark === null || st.size - this.at > this.most * FAR) {
+      const restore = this.mark === null ? null : this.keep();
+      this.begin(st.size);
+      if (!this.seen()) { restore?.(); this.forward(st.size); }     // one endless line: the last state stands
+    }
     else this.forward(st.size);
     Object.assign(this, { mark, start, ino: st.ino, size: st.size });
     return true;

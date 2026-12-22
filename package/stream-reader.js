@@ -8,13 +8,14 @@ function begin(e) {
   window.addEventListener('error', () => { failed = true; });
   const script = document.createElement('script');
   script.src = 'onair.js?t=' + Date.now();
+  script.onerror = () => parent.postMessage({unreadable:true}, '*');
   script.onload = () => {
+    if (failed || count === 0) return script.onerror();
     const picks = selection?.projects;
-    const file = !failed && count === 1 && Array.isArray(picks) && picks.length === 1 ? picks[0]?.picture : null;
-    const empty = !failed && count === 1 && Array.isArray(picks) && picks.length === 0;
+    const file = count === 1 && Array.isArray(picks) && picks.length === 1 ? picks[0]?.picture : null;
+    const empty = count === 1 && Array.isArray(picks) && picks.length === 0;
     parent.postMessage({file: empty ? '' : typeof file === 'string' ? file : null}, '*');
   };
-  script.onerror = () => parent.postMessage({file:null}, '*');
   document.head.append(script);
 }
 window.addEventListener('message',begin);

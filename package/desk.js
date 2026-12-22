@@ -7,6 +7,7 @@
   let threads = [], sample = false, reader, issue = false;
   let audience, key, port, pulse, id = 0, current, unlocked;
   let media = null, pending = null, live = null, loading = 0, previous;
+  let lastFrame = 0, held = false;
   let paused = false, busy = false, drawing = false;
   const warn = text => { $('warning').textContent = text; };
 
@@ -18,7 +19,7 @@
     $('cut').disabled = !port || (!live && !paused);
     $('pause').disabled = !port || paused;
     $('lamp').toggleAttribute('data-on', !!live);
-    $('lamp').textContent = !port ? 'Off air' : busy ? 'Updating' : paused ? 'Break' : live ? 'On air' : 'Blank';
+    $('lamp').textContent = !port ? 'Off air' : busy ? 'Updating' : paused ? 'Break' : held ? 'Frame held' : live ? 'On air' : 'Blank';
   }
   function cancel() {
     pending?.still?.close();
@@ -43,7 +44,7 @@
   function resetProgram() {
     const old = live;
     live = null;
-    drawing = busy = paused = false;
+    drawing = busy = paused = held = false;
     discard(old?.media);
     $('program').textContent = 'Nothing released.';
     cancel();
@@ -100,20 +101,40 @@
   }
   document.addEventListener('freeze', disconnect);
   document.addEventListener('resume', disconnect);
+  function describeRelease() {
+    $('status').textContent = paused ? 'On break. Review again to resume.' :
+      held ? 'Clip stopped moving. The audience window is holding the last frame. Keep the desk visible for clips.' :
+      live?.media?.movie ? 'Showing a clip. Keep the desk visible for clips.' :
+      live ? 'Showing the last release. Changes here stay private.' : 'Connected. The audience window is empty.';
+    buttons();
+  }
   function receive({data}) {
     if (!port || !current(data === 'here')) return disconnect();
+    if (data === 'here') {
+      port.postMessage({kind:'beat'});
+      if (live?.media?.movie && !held && performance.now() - lastFrame >= 2000) {
+        held = true;
+        describeRelease();
+      }
+      return;
+    }
     if (data === 'gone') return stop('Audience window closed. Open a new one to continue.');
     if (data === 'failed') {
       cut();
       warn('This browser could not display the preview. Try a still.');
       return;
     }
-    if (data?.painted === id) drawing = false;
+    if (data?.painted === id) {
+      drawing = false;
+      lastFrame = performance.now();
+      if (held) {
+        held = false;
+        describeRelease();
+      }
+    }
     if (data?.seen === id) {
       busy = false;
-      $('status').textContent = paused ? 'On break. Review again to resume.' :
-        live ? 'Showing the last release. Changes here stay private.' : 'Connected. The audience window is empty.';
-      buttons();
+      describeRelease();
     }
   }
   window.addEventListener('message', event => {
@@ -136,7 +157,6 @@
     current = AirHeartbeat();
     pulse = setInterval(() => {
       if (audience.closed || !current()) return disconnect();
-      port?.postMessage({kind:'beat'});
     }, 1500);
   }
   $('open').onclick = () => {
@@ -189,7 +209,7 @@
       onfeed:feed => {
         $('origin').textContent = issue || feed.off ? 'Check your reports. Some details may be out of date.' :
           sample ? 'Fictional projects. Viewers see an Example label.' :
-          feed.threads.length ? 'Local reports. You decide when to update viewers.' : 'No reports yet. You can still share media.';
+          'Found sessions stay private. Only manual reports can be added here.';
         if (JSON.stringify(threads) === JSON.stringify(feed.threads)) return;
         threads = feed.threads;
         const lastId = $('threads').value;
@@ -227,7 +247,7 @@
     if (old && old === live?.media) {
       // A new draft must not pause the private decoder driving an existing release.
       $('playing').append(old.node);
-      if (old.movie) old.node.play().catch(() => { if (live?.media === old) cut(); });
+      if (old.movie) old.node.play().catch(() => {});
     }
     discard(old);
     $('empty').hidden = false;
@@ -269,7 +289,10 @@
       const height = node.videoHeight || node.naturalHeight;
       const zoom = Math.min(1,1920/width,1080/height);
       const canvas = new OffscreenCanvas(Math.max(1,Math.round(width*zoom)), Math.max(1,Math.round(height*zoom)));
-      const item = {node, movie, url, canvas};
+      // The file picker exposes a basename only. Never tie an unrelated
+      // draft or release to a subsequent change in the saved suggestion.
+      const saved = previous === 'pictures/' + file.name ? previous : null;
+      const item = {node, movie, url, canvas, saved};
       node.onerror = () => {
         if (live?.media === item) cut();
         if (media === item) removeMedia();
@@ -355,6 +378,10 @@
       if (image) monitor(image);
       port.postMessage({kind:'show', id:++id, words, movie:!!item?.movie, image}, image ? [image] : []);
       if (item?.movie) {
+        // Autoplay may have paused the draft when it scrolled offscreen.
+        // If play is blocked, the heartbeat reports a held frame.
+        item.node.play().catch(() => {});
+        lastFrame = performance.now();
         drawing = true;
         animate(item, id);
       }
@@ -366,12 +393,10 @@
   function selection(file) {
     const next = file === '' ? '' : typeof file === 'string' && allowed.test(file) ? file : null;
     if (previous === next) return;
-    if (previous !== undefined) {
-      if (port) cut();
-      removeMedia();
-    }
+    if (previous && live?.media?.saved === previous) cut();
+    if (previous && media?.saved === previous) removeMedia();
     previous = next;
-    $('legacy').hidden = next === '';
+    $('legacy').hidden = !!media || next === '';
     $('legacy').textContent = next ? 'Saved selection: ' + next.slice(9) +
       '. It stays private. Choose the file, review it and press Show on air to release it.' : 'Saved selection is unavailable. Check it privately or choose media here.';
   }
@@ -379,18 +404,18 @@
     const frame = document.createElement('iframe');
     frame.hidden = true;
     if (location.protocol !== 'file:') frame.setAttribute('sandbox','allow-scripts');
-    const timer = setTimeout(() => finish(null), 1800);
+    const timer = setTimeout(() => finish(), 1800);
     function finish(file) {
       clearTimeout(timer);
       window.removeEventListener('message', read);
       frame.remove();
-      selection(file);
+      if (file !== undefined) selection(file);
       setTimeout(watch, 800);
     }
     function read(event) {
       if (event.source !== frame.contentWindow) return;
       if (event.data !== 'ready') return finish(event.data?.file);
-      try { if (frame.contentDocument) return finish(null); } catch { /* isolated */ }
+      try { if (frame.contentDocument) return finish(); } catch { /* isolated */ }
       frame.contentWindow.postMessage('read','*');
     }
     window.addEventListener('message', read);

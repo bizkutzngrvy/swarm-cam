@@ -62,3 +62,11 @@ test('failed capture leaves a usable blank audience window',()=>{
   a.show(4);
   assert.equal(a.surface.children[0].tag,'canvas');
 });
+
+test('audience pings even if desk timers are throttled',()=>{
+  const a = audience();
+  a.sent.length = 0;
+  a.advance(1600);
+  a.tick();
+  assert.ok(a.sent.includes('here'));
+});

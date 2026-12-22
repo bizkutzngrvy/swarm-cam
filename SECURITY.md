@@ -21,25 +21,27 @@ On your local board, Swarm Cam displays:
 - Short activity lines (`doing`) built only from the kind of tool call and a bare filename (for example `Editing player.js`).
 - Recent project images or clips mapped by per-run random handle.
 
-**Your own words can appear.** A title may come from the first thing you typed. A question is the end of the agent's last message. If you or the agent wrote something private there in ordinary words, it can show. Keep the board off camera, and use Stream desk for an audience.
+**What you type to an agent is not shown.** A title is the name Claude Code or Codex gave the session, or "Session in shoe store, 2:14 PM" when there is none.
 
-Swarm Cam hides these before anything reaches the page:
+**Names and questions can still say private things.** A session name, a helper's job, or an agent's question can repeat your words, a client, or an amount of money. Keep the board off camera, and use Stream desk for an audience.
 
-- Whole commands, code blocks, and lines that look like code
+Swarm Cam looks for these in names and questions and hides them before anything reaches the page:
+
+- Code blocks, pasted or quoted blocks, and commands it recognizes
 - Known key formats, long random strings, private keys, and email addresses
-- Values written after words such as password, PIN, secret, token, or API key
-- The value in `NAME=value` lines
+- Values labeled as a password, PIN, secret, token, API key, cookie, or credentials
+- The value in `NAME=value`
 - The folders in a full path, and everything after the site name in a web address
 
-It never reads these onto the page at all: the contents of files an agent opened or changed, tool output, and terminal logs.
+It never puts these on the page: the contents of files an agent opened or changed, tool output, and terminal logs. An agent's question can still quote a piece of them.
 
 It does **not** hide:
 
-- Ordinary words, including names of people, clients, and projects, and amounts of money
+- Ordinary words, including names of people, clients, and projects
+- Session names that read like a plain command, such as `make deploy-prod`
 - Phone numbers, card numbers, IP addresses, and server names
 - File names, site names, and short folder names such as `clients/acme`
 - A secret with no label ("use bluebird as the login"), or one labeled in another language
-- Unusual commands written like a sentence
 - Anything visible inside a picture, or stored in its hidden details
 
 ## What never leaves your computer

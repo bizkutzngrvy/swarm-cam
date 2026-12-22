@@ -236,6 +236,16 @@ try {
     await s.waitForFunction(()=>document.querySelector('video')?.currentTime>.25);
   };
   choose('pictures/rain.webm');await playing();
+  // Missing during a write, then a reader that cannot finish. Neither is a new selection.
+  fs.renameSync(path.join(kit,'onair.js'),path.join(kit,'saved.js'));
+  await s.waitForTimeout(1500);
+  assert.equal(await s.locator('video').count(),1);
+  fs.renameSync(path.join(kit,'saved.js'),path.join(kit,'onair.js'));
+  fs.renameSync(path.join(kit,'stream-reader.js'),path.join(kit,'slow.js'));
+  await s.waitForTimeout(3200);
+  assert.equal(await s.locator('video').count(),1);
+  assert.ok(await desk.locator('#stage video').count());
+  fs.renameSync(path.join(kit,'slow.js'),path.join(kit,'stream-reader.js'));
   await p.locator('#all').click();await p.locator('#list button').nth(2).click();
   await s.waitForTimeout(1100);assert.ok(await s.locator('video').evaluate(v =>
     !v.hasAttribute('src') && v.currentTime>.25 && v.srcObject?.getVideoTracks().length===1 &&

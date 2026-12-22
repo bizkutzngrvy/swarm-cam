@@ -14,7 +14,7 @@ I run many AI builds at once and wanted to see the work itself, not logs.
 Check if I have Node 20 or newer, and help me install it from nodejs.org if not. Then start Swarm Cam in the background with this line and give me the link: npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz
 ```
 
-**Or paste one line** into your terminal. It needs [Node 20 or newer](https://nodejs.org), a free download. The long line is normal.
+**Or paste one line** into Terminal (Mac, Linux) or Command Prompt (Windows, not PowerShell). It needs [Node 20 or newer](https://nodejs.org), a free download. The long line is normal.
 
 ```sh
 npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.0/swarm-cam.tgz
@@ -26,7 +26,7 @@ Node setup or Mac/Windows warnings? See the [first-time guide](docs/start.md), o
 
 ## What you will see
 
-One browser tab with your last 24 hours of builds: latest picture, who is working, and what needs you. The pictures here are the built-in example.
+One browser tab with your last 24 hours of builds: latest picture, who is working, and what needs you. The pictures here are the built-in example. Gemini, Grok, and the Next column appear only when a tool writes its own reports.
 
 ![Swarm Cam full board showing active agents, a Needs you prompt, and the newest project preview](media/hero.png)
 
@@ -47,7 +47,7 @@ Switch views anytime in [Layout studio](docs/studio.md) (Focus, Project wall, Co
 
 ## Private and local
 
-It only reads, and nothing leaves your computer: no account, cloud, or tracking. Your board can show your own words, such as the first thing you asked an agent. It hides commands, code, and anything that looks like a password or key, but [it cannot catch everything](SECURITY.md#what-swarm-cam-shows). Keep the board off camera and use **Stream desk**, where nothing goes on air until you approve it.
+It only reads, and nothing leaves your computer: no account, cloud, or tracking. What you type to an agent is not shown. Session names and agents' questions are. It hides commands, code, and anything that looks like a password or key in them, but [it cannot catch everything](SECURITY.md#what-swarm-cam-shows). Keep the board off camera and use **Stream desk**, where nothing goes on air until you approve it.
 
 Swarm Cam reads session files owned by other companies that can change without notice, and it cannot answer or stop an agent for you. Tested by automated checks on Mac, Windows and Linux.
 
@@ -58,7 +58,7 @@ Swarm Cam reads session files owned by other companies that can change without n
 - **A wrong picture shows up:** Swarm Cam shows pictures an agent made while working. Ask the agent to save a new preview in the project folder and give it up to a minute. Never capture the main board on stream; use **Stream desk** so you approve every picture first.
 - **The page says it stopped:** The Swarm Cam window was closed or your computer slept. Run the start line (or double-click the launcher) again, then refresh the tab.
 - **Another app is using the same slot:** Swarm Cam moves to the next free local number by itself. To pick one yourself, add `--port 4848` after the start line.
-- **Want to stop or remove it:** Press `Ctrl+C` in the Swarm Cam window (or close it). If your AI started it, there is no window: tell your AI "Stop Swarm Cam". Nothing stays running in the background. Full removal steps are in the [first-time guide](docs/start.md#stop-start-again-update-or-remove-it).
+- **Want to stop or remove it:** Press `Ctrl+C` in the Swarm Cam window (or close it). If your AI started it, there is no window: tell your AI "Stop Swarm Cam". Once it is stopped, nothing is left running. Full removal steps are in the [first-time guide](docs/start.md#stop-start-again-update-or-remove-it).
 
 </details>
 

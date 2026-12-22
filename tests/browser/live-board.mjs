@@ -12,6 +12,7 @@ const row = {id:'x',project:'Birdhouse',tool:'Codex',title:'Landing',state:'work
 const source = (tool,found) => ({tool,found,state:found?'ok':'none',note:found?'':'Looked in '+(tool==='Codex'?'.codex/sessions':'.claude/projects')+'.'});
 const feed = (threads=[],claude=0,codex=0) => ({live:true,at:new Date().toISOString(),version:'0.1.0',threads,
   sources:[source('Claude Code',claude),source('Codex',codex)]});
+let missing = false;
 let run = 1, manualTitle = 'Manual', manualAsk = false;
 let current = feed(), stopped = false, manual = false, calls = 0;
 const requests = [], errors = [];
@@ -30,7 +31,7 @@ const server = createServer((req,res)=>{
     calls++;
     res.writeHead(stopped?503:200,{'content-type':'application/json'});
     const result = JSON.stringify(current);
-    return setTimeout(()=>res.end(result), calls===1 ? 750 : 150);
+    return setTimeout(()=>res.end(result), calls===1 ? 3650 : 150);
   }
   res.setHeader('content-type',types[name.split('.').pop()]||'text/plain');
   if (name==='live/pictures/0123456789abcdef.gif') {
@@ -39,6 +40,7 @@ const server = createServer((req,res)=>{
   }
   if (name==='package/board/agents.js') return res.end(manual?'CC.agents(["manual.js","broken.js"]);':'CC.agents([]);');
   if (name==='package/board/manual.js') return res.end('CC.thread('+JSON.stringify({...row,title:manualTitle,project:'Garden',tool:'Other',question:manualAsk?{text:'Keep the garden?'}:null})+');');
+  if (missing && name===picture) { res.writeHead(404);return res.end(); }
   const path = name===picture?'package/sample/pictures/cloud-climb.jpg':name;
   if (/^package\/sample\/pictures\/layout-(?:focus|wall|lanes|queue|compare)\.jpg$/.test(name)) return res.end(readFileSync(new URL(name,root)));
   if (/^(?:package\/)?(?:reader\/)?[a-z-]+\.(?:js|css|svg|html)$/.test(path)||name===picture) {
@@ -62,11 +64,15 @@ try {
   } };
   await page.goto(base+'index.html?live',{waitUntil:'domcontentloaded'});
   await status('Looking'); await capture('looking');
+  await page.waitForFunction(()=>performance.now()>=3100);
+  assert.equal(await page.getAttribute('#detection','data-state'),'looking','slow initial scan');
   await status('No sessions'); await capture('empty');
   assert.match(await page.innerText('#detection'),/Claude Code and Codex on this computer/);
   assert.doesNotMatch(await page.innerText('#detection'),/\.claude|\.codex/);
   await page.getByRole('link',{name:'Add another tool'}).click();
   await page.waitForSelector('#setup[open]');
+  assert.match(await page.innerText('#setup'),/Started with the one-line command.*Download Swarm Cam/);
+  await capture('add-another-tool');
   await page.click('#dismiss');
   assert.equal(await page.getByRole('link',{name:'See the example'}).evaluate(a=>a.href),base+'index.html');
   assert.match(await page.innerText('#detection'),/Start a/);
@@ -117,6 +123,9 @@ try {
   await status('stopped');
   await page.waitForFunction(()=>document.querySelector('#a-todo').textContent==='Keep the garden?');
   await capture('stopped');
+  assert.match(await page.innerText('#systems'),/Codex\s+Old/);
+  assert.match(await page.innerText('#systems'),/Claude Code\s+Old/);
+  assert.match(await page.innerText('#systems'),/Other\s+1 waiting/);
   assert.equal(await page.locator('.row.old').count(),2);
   assert.doesNotMatch((await page.locator('.row.old').allInnerTexts()).join(' '),/seen just now/);
   assert.match(await page.innerText('#news'),/broken.js/);
@@ -170,6 +179,40 @@ try {
   assert.ok(await page.locator('.row .label').nth(1).evaluate(e=>e===document.activeElement));
   assert.ok(requests.every(url=>url.startsWith(base)||url.startsWith('data:')));
   assert.ok(!requests.some(url=>url.includes('bad.jpg')||url.includes('/sample/')&&!url.includes('/pictures/layout-')||url.includes('/live/pictures/')&&url!==base+picture&&url!==base+gif));
+  await page.close();
+  const local = base.replace('127.0.0.1','localhost');
+  const extra = await browser.newPage({reducedMotion:'reduce'});
+  extra.on('pageerror',e=>errors.push(e.message));
+  extra.setDefaultTimeout(6500);
+  current=feed([{...row,title:'Session in Birdhouse, 2:14 PM'}],0,1);
+  await extra.goto(local+'index.html?live');
+  await extra.waitForSelector('#detection[data-state=found]');
+  for (const width of [1440,390]) {
+    await extra.setViewportSize({width,height:width===390?844:900});
+    await extra.evaluate(()=>document.fonts.ready);
+    if (process.argv[3]) await extra.screenshot({path:process.argv[3]+'/session-'+width+'.png'});
+    const labels = await extra.locator('.row .label,#p-name').evaluateAll(list=>list.map(e=>[e.textContent,e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+1]));
+    assert.deepEqual(labels,[['Session in Birdhouse, 2:14 PM',true],['Session in Birdhouse, 2:14 PM',true]],'title fits at '+width);
+  }
+  await extra.goto(local+'package/desk.html?live');
+  await extra.getByText(/found sessions stay private/i).waitFor();
+  await extra.clock.install();
+  for (const [path,selector] of [['overview.html','.channel'],['studio.html','#scene']]) {
+    missing = true;
+    await extra.goto(local+'package/'+path+'?live');
+    await extra.waitForSelector(selector+' .missing');
+    missing = false;
+    await extra.clock.fastForward(18000);
+    assert.ok(await extra.locator(selector+' .missing').count());
+    await extra.clock.fastForward(13000);
+    await extra.waitForFunction(selector=>document.querySelector(selector+' img')?.naturalWidth>0,selector);
+  }
+  stopped=true;
+  const before = calls;
+  await extra.goto(local+'index.html?live');
+  await extra.waitForSelector('#detection[data-state=looking]');
+  await extra.waitForSelector('#detection[data-state=stopped]',{timeout:9000});
+  assert.ok(calls>=before+3,'wait for three startup failures');
   assert.deepEqual(errors,[]);
   console.log('PASS looking, empty, partial, both, manual, stopped, recovery, tool error, strict fields, wall, threads, studio, 60 rows');
 } finally {await browser.close();server.close();}

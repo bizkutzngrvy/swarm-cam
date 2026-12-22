@@ -1,6 +1,6 @@
 # Layout studio
 
-Start Swarm Cam (see the [first-time guide](start.md)) or open `index.html` directly, then select **Layout studio**. On the board, choose **More** to find it. Use **Example** to try views with the fictional builds, or switch to your live board or **My projects** for your own work. The studio checks for changes every three seconds while open.
+Start Swarm Cam (see the [first-time guide](start.md)) or open `index.html` directly, then select **Layout studio**. On the board, choose **More** to find it. Use **Example** to try views with the fictional builds, or switch to **My agents** (live) or **My reports** for your own work. The studio checks for changes every three seconds while open.
 
 ## Try a layout
 

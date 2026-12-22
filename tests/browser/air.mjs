@@ -19,7 +19,9 @@ const steps = {
   order:'receive changed report order while details are on',
   path:'choose still from vault970 and release its pixels'
 };
-const browser = await (pw.chromium || pw.default.chromium).launch();
+const browser = await (pw.chromium || pw.default.chromium).launch({ignoreDefaultArgs:[
+  '--disable-background-timer-throttling','--disable-backgrounding-occluded-windows','--disable-renderer-backgrounding'
+]});
 try {
   fs.cpSync(path.join(root,'package'), kit, {recursive:true});
   fs.copyFileSync(path.join(root,'type.css'),path.join(scratch,'type.css'));
@@ -61,6 +63,52 @@ try {
       constructor() { super(); this.port1.addEventListener('message', log); }
     };
   });
+  // Headless shell can keep the Page Visibility API "visible" even with
+  // the window minimized. Verify the native window state and, in that
+  // case, also hold the desk's intervals to model intensive throttling.
+  save('onair.js','CC.onair({"projects":[]});');
+  const d = await ctx.newPage();
+  await d.addInitScript(() => {
+    const interval = window.setInterval;
+    window.setInterval = (fn,delay,...args) => interval(()=>{
+      if (!window.holdTimers) fn(...args);
+    },delay);
+  });
+  await d.goto(url('desk.html'));
+  const [a] = await Promise.all([d.waitForEvent('popup'),d.click('#open')]);
+  await d.locator('#file').setInputFiles(file('vault970/Raven800.jpg'));
+  await d.click('#review');
+  await d.click('#release');
+  await a.waitForSelector('canvas');
+  // A transient read failure must not withdraw a file chosen by hand.
+  await d.waitForFunction(()=>document.querySelector('#legacy').textContent.length>0);
+  fs.renameSync(file('onair.js'),file('empty.js'));
+  await a.waitForTimeout(1700);
+  assert.equal(await a.locator('canvas').count(),1);
+  assert.equal(await d.locator('#stage img[alt="Private preview"]').count(),1);
+  save('onair.js',selection);
+  const session = await ctx.newCDPSession(d);
+  const {windowId} = await session.send('Browser.getWindowForTarget');
+  await session.send('Emulation.setFocusEmulationEnabled',{enabled:false});
+  await session.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'minimized'}});
+  const minimized = async ()=>assert.equal((await session.send('Browser.getWindowForTarget')).bounds.windowState,'minimized');
+  await minimized();
+  const hidden = await d.evaluate(()=>{
+    window.holdTimers = !document.hidden;
+    return document.hidden;
+  });
+  assert.equal(await a.evaluate(()=>document.visibilityState),'visible');
+  console.log('Desk minimized. Page hidden:',hidden);
+  await a.waitForTimeout(71000);
+  await minimized();
+  assert.equal(await a.locator('main canvas').count(),1,'a minimized desk must keep an approved still on air');
+  await session.send('Browser.setWindowBounds',{windowId,bounds:{windowState:'normal'}});
+  await d.evaluate(()=>{window.holdTimers=false;});
+  await d.click('#cut');
+  await a.waitForFunction(()=>!document.querySelector('main > *'));
+  await d.close();
+  await a.close();
+  console.log('PASS approved still survives 71 seconds minimized and Clear wins');
   const desk = await ctx.newPage();
   await desk.goto(url('desk.html'));
   const click = name => desk.locator('#'+name).click();
@@ -136,10 +184,26 @@ try {
   await desk.getByText(/could not display/).waitFor();
   await blank();
   await click('review');
+  await desk.setViewportSize({width:390,height:844});
+  await desk.locator('#stage video').evaluate(v=>v.pause());
   await send();
+  assert.ok(await desk.locator('#stage video').evaluate(v=>!v.paused),'release must explicitly start the clip');
+  await desk.evaluate(()=>scrollTo(0,document.body.scrollHeight));
   await air.waitForFunction(()=>document.querySelector('video')?.currentTime>.25 && window.framesSeen>1);
   assert.ok(await air.locator('video').evaluate(v=>v.muted && !v.currentSrc && v.srcObject.getAudioTracks().length===0));
   await privateCheck('filename','rain.webm');
+  await desk.locator('#stage video').evaluate(v=>v.pause());
+  await desk.getByText(/holding the last frame/i).waitFor();
+  assert.match(await desk.innerText('#lamp'),/held/i);
+  assert.equal(await air.locator('main video').count(),1);
+  const heldFrames = await air.evaluate(()=>window.framesSeen);
+  await air.waitForTimeout(450);
+  assert.equal(await air.evaluate(()=>window.framesSeen),heldFrames);
+  await screenshot(desk,'clip-held');
+  await desk.locator('#stage video').evaluate(v=>v.play());
+  await desk.getByText('On air',{exact:true}).waitFor();
+  await air.waitForFunction(n=>window.framesSeen>n,heldFrames);
+  await desk.setViewportSize({width:1440,height:960});
   await desk.locator('#file').setInputFiles(file('vault970/Raven800.jpg'));
   await desk.locator('#stage img[alt="Private preview"]').waitFor();
   const before = await air.evaluate(()=>window.framesSeen);
@@ -158,6 +222,11 @@ try {
   await air.locator('canvas').waitFor();
   assert.ok(await air.locator('canvas').evaluate((c,expected)=>c.toDataURL()===expected,proof));
   console.log('PASS release gated until review, identical still, recovery after failed video capture');
+  // A different draft or release has no connection to the old saved clip.
+  save('onair.js','CC.onair({"projects":[]});');
+  await desk.waitForFunction(()=>!document.querySelector('#legacy').textContent.includes('rain.webm'));
+  assert.equal(await air.locator('canvas').count(),1);
+  assert.equal(await desk.locator('#stage img[alt="Private preview"]').count(),1);
   const first = await words();
   assert.match(first,/Project: One[\s\S]*Platform: Studio[\s\S]*Model: Model A[\s\S]*Last prompt: Harbor/);
   await privateCheck('path',word.path);

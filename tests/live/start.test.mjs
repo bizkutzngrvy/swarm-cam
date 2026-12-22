@@ -64,10 +64,12 @@ test('it starts, says its version, is found by a second start, and stops cleanly
   const a = await run(t, w, ['--no-open', '--port', String(port)], /Ctrl\+C/).ready;
   assert.match(a.out, new RegExp(`Swarm Cam ${VERSION.replaceAll('.', '\\.')} is running: http://127\\.0\\.0\\.1:\\d+/index\\.html\\?live`));
   assert.match(a.out, new RegExp(`Another program uses port ${port}, so it took \\d+`));
-  const url = /http:\S+/.exec(a.out)[0];
+  const url = /http:\S+/.exec(a.out)[0], line = `If your browser does not open by itself, open this link: ${url}\n`;
+  assert.equal(a.out.split(line).length, 2);
   assert.equal((await fetch(url)).status, 200);
   const b = await run(t, w, ['--no-open', '--port', String(port)]).ended;
   assert.equal(b.code, 0);
+  assert.equal(b.out.split(line).length, 2);
   assert.match(b.out, new RegExp(`already running: ${url.replaceAll(/[.?]/g, '\\$&')}`));
   a.p.kill('SIGINT');
   await a.ended;

@@ -146,12 +146,12 @@ function top() {
 }
 let tiles = '';
 function systems(work) {      // one tile for each tool that the reports name. Both names of ChatGPT stand in one tile
-  const m = new Map(), tile = tool => { const key = tool === null ? '' : 'tool ' + tool.toLowerCase(); if (!m.has(key)) m.set(key, {tool, n: 0, all: 0, dark: 0, waiting: 0, finished: 0}); return m.get(key); };
-  for (const t of threads) { const lead = tile(t.tool); lead.all++; if (kind(t) === 'asks') lead.waiting++; if (kind(t) === 'done') lead.finished++; if (t.state === 'unknown' || t.state !== 'done' && unverified(t)) lead.dark++; for (const h of t.helpers || []) { const x = tile(h.tool); x.all++; if (h.state === 'unknown' || h.state === 'working' && unverified(t)) x.dark++; } }
+  const m = new Map(), tile = tool => { const key = tool === null ? '' : 'tool ' + tool.toLowerCase(); if (!m.has(key)) m.set(key, {tool, n: 0, all: 0, dark: 0, old: 0, waiting: 0, finished: 0}); return m.get(key); };
+  for (const t of threads) { const lead = tile(t.tool); lead.all++; if (t.old) lead.old++; if (kind(t) === 'asks') lead.waiting++; if (kind(t) === 'done') lead.finished++; if (t.state === 'unknown' || t.state !== 'done' && unverified(t)) lead.dark++; for (const h of t.helpers || []) { const x = tile(h.tool); x.all++; if (h.state === 'unknown' || h.state === 'working' && unverified(t)) x.dark++; } }
   for (const w of work) tile(w.tool).n++;
   let l = [...m.values()].sort((a, b) => (a.tool === null) - (b.tool === null) || b.n - a.n || b.all - a.all || a.tool.localeCompare(b.tool));
   const room = innerWidth >= 2800 ? 6 : innerWidth >= 1700 ? 5 : 4;
-  if (l.length > room) { const rest = l.slice(room - 1); l = l.slice(0, room - 1); l.push({more: rest, waiting: rest.reduce((s,x)=>s+x.waiting,0), n: rest.reduce((s, x) => s + x.n, 0), dark: rest.reduce((s, x) => s + x.dark, 0)}); }
+  if (l.length > room) { const rest = l.slice(room - 1); l = l.slice(0, room - 1); l.push({more: rest, old: rest.reduce((s,x)=>s+x.old,0), waiting: rest.reduce((s,x)=>s+x.waiting,0), n: rest.reduce((s, x) => s + x.n, 0), dark: rest.reduce((s, x) => s + x.dark, 0)}); }
   const cells = l.map(x => ({x, name: x.more ? x.more.length + ' more tools' : x.tool ?? 'Tool not told', n: !x.n && x.dark ? '?' : String(x.n) + (x.dark ? '+' : ''), wide: Math.round(100 * x.n / Math.max(1, work.length)),
     say: x.more ? x.more.map(y => (y.tool ?? 'Tool not told') + ' ' + (!y.n && y.dark ? '?' : y.n + (y.dark ? '+' : ''))).join(', ') : 'Main agents and helpers at work' + (x.dark ? '. Some reports are old or do not tell, so there may be more' : '')}));
   if (watching) {
@@ -161,7 +161,8 @@ function systems(work) {      // one tile for each tool that the reports name. B
       if (x.n) parts.push(x.n + ' working');
       if (x.waiting) parts.push(x.waiting + ' waiting');
       if (x.finished && !parts.length) parts.push(x.finished + ' done');
-      cell.n = parts.join(' / ') || (feed?.stopped && threads.every(t=>t.old) ? 'Old' : 'Idle');
+      if (x.old) parts.push('Old');
+      cell.n = parts.join(' / ') || 'Idle';
       cell.say = cell.n;
     }
   }
@@ -409,6 +410,7 @@ if (!sample) {
   for (const id of watching ? ['switch'] : ['switch', 'setup-switch']) { $(id).href = 'index.html'; put($(id), 'Example'); }
   $('threads').href = 'package/projects.html' + (watching ? '?live' : '');
   $('launch').hidden = watching;
+  $('one-line').hidden = !watching;
   if (watching) $('stream').href = 'package/desk.html?live';
 } else {
   $('switch').href = 'index.html' + CCWorkspace.mine;

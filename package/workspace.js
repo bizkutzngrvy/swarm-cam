@@ -3,7 +3,7 @@
 // or a hosted example cannot accidentally start looking for sessions.
 window.CCWorkspace = (() => {
   const params = new URLSearchParams(location.search);
-  const local = location.protocol === 'http:' && location.hostname === '127.0.0.1';
+  const local = location.protocol === 'http:' && ['127.0.0.1','localhost'].includes(location.hostname);
   const live = local && params.has('live') && !params.has('sample');
   const mine = local ? '?live' : '?mine';
   const tools = ['Claude Code','Codex'];
@@ -56,7 +56,7 @@ window.CCWorkspace = (() => {
   function start(options) {
     if (!live) return CCReader.start(options);
     const status = document.getElementById('detection');
-    let data, manual = [], stopped = false, closed = false, request, lastMessage;
+    let data, failures = 0, manual = [], stopped = false, closed = false, request, lastMessage;
     document.body.classList.add('watching');
     function publish() {
       if (closed) return;
@@ -106,16 +106,19 @@ window.CCWorkspace = (() => {
     async function poll() {
       if (request || closed) return;
       request = new AbortController();
-      const timer = setTimeout(()=>request.abort(),2800);
+      // Let the first scan finish even if it takes longer than a poll.
+      const timer = setTimeout(()=>request.abort(),!data && !failures ? 8500 : 2800);
       try {
         const response = await fetch('/live/feed.json',{cache:'no-store',redirect:'error',
           credentials:'omit',mode:'same-origin',signal:request.signal});
         if (!response.ok) throw Error();
         data = clean(await response.json());
         if (stopped) board.reconnect();
+        failures = 0;
         stopped = false;
       } catch {
-        stopped = true;
+        failures++;
+        stopped = Boolean(data) || failures >= 3;
       } finally {
         clearTimeout(timer);
         request = null;

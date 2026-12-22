@@ -195,3 +195,12 @@ test('a picture that comes a little after the last step goes to the last session
   const again = await w.read(), now = title => labels(again.threads.find(x => x.title === title));
   assert.deepEqual([now('Second'), now('Third')], [[], ['late', 'too late']]);
 });
+
+test('a late picture goes to the session that was active last, not to the one that began last', async t => {
+  const w = world(t), dir = w.project('game');
+  claude(w, dir, [c.user(n - 90 * MIN, 'Long'), c.say(n - 20.5 * MIN, 'It renders in the background.')]);
+  claude(w, dir, [c.user(n - 40 * MIN, 'Short'), c.say(n - 21.5 * MIN, 'Done.')]);
+  w.file(path.join(dir, 'late.png'), png(), n - 20 * MIN);
+  const feed = await w.read(), by = title => labels(feed.threads.find(x => x.title === title));
+  assert.deepEqual([by('Long'), by('Short')], [['late'], []]);
+});
