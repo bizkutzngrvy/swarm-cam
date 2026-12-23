@@ -18,6 +18,10 @@ The sample pictures for the eight fictional projects were made with an AI image 
 
 Optional render scripts overwrite intermediate outputs; inspect them before running and use a scratch folder. See [MANIFEST.sha256](MANIFEST.sha256) for packaged files. Third-party tools and references, including Node.js, browsers, AI tools, Python, Git, FFmpeg, Blender, Playwright, and projects linked from `package/packs/video/OTHER-WORK.md`, remain subject to their own terms and notices.
 
+## The film
+
+"Where's my car?", the film linked from the README, is hosted by GitHub and is not part of this repository. It shows the fictional example board. Its pilot, scenery, and car pictures were made with an AI image generator, and its music with ElevenLabs. The MIT License does not cover the film or its music.
+
 ## Type and lettering
 
 The [type drawings](tools/type/build.py) and Handheld lettering in `brand/` were created for Swarm Cam and ship with the project under the MIT License. No third-party font files or game logos are included. FontTools, Brotli, and Skia PathOps are optional build tools. See [Type and wordmarks](docs/type.md) for coverage and rebuild instructions.
