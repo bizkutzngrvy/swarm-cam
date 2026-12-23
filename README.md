@@ -4,7 +4,7 @@
 
 ![Swarm Cam in motion: a wall of project pictures, one question waiting, and one picture opened large](media/hero.webp)
 
-I run many AI builds at once and wanted to see the work itself, not logs.
+I run many AI builds at once and wanted to see the work itself, not logs. [Watch the 45-second film](#what-you-will-see).
 
 ## Start
 
@@ -25,6 +25,10 @@ npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases
 Node setup or Mac/Windows warnings? See the [first-time guide](docs/start.md), or open `index.html` for eight example builds with nothing installed.
 
 ## What you will see
+
+**Where's my car?** A pilot loses a car, and Swarm Cam finds it. Every build in the film is the made-up example board.
+
+FILM-ADDRESS-GOES-HERE
 
 One browser tab with your last 24 hours of builds: latest picture, who is working, and what needs you. The pictures here are the built-in example. Gemini, Grok, and the list of next steps appear only when a tool writes its own reports.
 
