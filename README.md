@@ -28,7 +28,7 @@ Node setup or Mac/Windows warnings? See the [first-time guide](docs/start.md), o
 
 **Where's my car?** A pilot loses a car, and Swarm Cam finds it. Every build in the film is the made-up example board.
 
-FILM-ADDRESS-GOES-HERE
+https://github.com/user-attachments/assets/fa1611b8-f754-41f7-a2fc-9d2f27593094
 
 One browser tab with your last 24 hours of builds: latest picture, who is working, and what needs you. The pictures here are the built-in example. Gemini, Grok, and the list of next steps appear only when a tool writes its own reports.
 
