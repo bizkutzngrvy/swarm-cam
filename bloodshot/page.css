@@ -17,6 +17,8 @@ header img{height:40px;width:auto}
 header nav{display:flex;gap:26px}
 header nav a{color:#1b1a1d;font-weight:650;font-size:17px;text-decoration:none;padding:10px 0}
 header nav a:hover{text-decoration:underline}
+.still header{position:relative;background:#17181b}.still header nav a{color:#f3ecd8}
+.still .walk{height:auto}.still .stage{position:relative;height:calc(100svh - 92px)}
 
 /* the hall: the picture always covers the window, and what lies on the board is placed in the picture's own measure */
 .walk{height:340svh}

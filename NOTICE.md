@@ -24,7 +24,7 @@ Optional render scripts overwrite intermediate outputs; inspect them before runn
 
 ## The Bloodshot films
 
-The hall in [bloodshot](bloodshot) and the film "Departures" were rendered from the code in that folder with [Bloodshot](https://github.com/anomalyco/bloodshot) 0.1.1, copyright 2026 Anomaly, MIT License. Bloodshot is downloaded by the build script and is not included here. The project makes no claim of endorsement or partnership. The `bloodshot-*` files in `package/sample/pictures` are those renders and the pictures they use: the fictional sample pictures described above, Swarm Cam's own screens, lettering set in Handheld, and a plaster texture made by `bloodshot/wall.py`. The sound in "Departures" is made by the film's code.
+The hall in [bloodshot](bloodshot) and the film "Departures" were rendered from the code in that folder with [Bloodshot](https://github.com/anomalyco/bloodshot) at commit a6574e5 (189 commits after 0.1.1), copyright 2026 Anomaly, MIT License. Bloodshot is downloaded by the build script and is not included here. The project makes no claim of endorsement or partnership. The `bloodshot-*` files in `package/sample/pictures` are those renders and the pictures they use: the fictional sample pictures described above, Swarm Cam's own screens, lettering set in Handheld, and a plaster texture made by `bloodshot/wall.py`. The sound in "Departures" is made by the film's code.
 
 ## Type and lettering
 

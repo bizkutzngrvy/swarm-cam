@@ -10,7 +10,7 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 B="${BLOODSHOT_DIR:-$HERE/.engine}"
-PIN=a6574e5c3ec24bcf8d8feb0b96de4a161fd93fd7 # Bloodshot v0.1.1
+PIN=a6574e5c3ec24bcf8d8feb0b96de4a161fd93fd7 # December 27, 2026: 189 commits after v0.1.1
 say() { echo "film.sh: $*" >&2; exit 1; }
 case "$B" in /*) ;; *) say "BLOODSHOT_DIR must be a full path" ;; esac
 

@@ -13,6 +13,7 @@
 <link rel="icon" href="../mark.svg">
 <link rel="stylesheet" href="../type.css">
 <link rel="stylesheet" href="page.css">
+<noscript><link rel="stylesheet" href="plain.css"></noscript>
 </head>
 <body>
 <header>
@@ -26,7 +27,7 @@
     <div class="view"><div class="set" id="set">
       <picture>
         <source media="(max-aspect-ratio:1/1)" srcset="../package/sample/pictures/bloodshot-p-hold.jpg">
-        <img id="hold" src="../package/sample/pictures/bloodshot-d-hold.jpg" alt="A sunlit hall. A split-flap board shows eight example builds under the words: See what your agents are making. One build, Breakwater, has stopped to ask: Dawn or dusk? A bee-shaped camera on a stand looks at you.">
+        <img id="hold" src="../package/sample/pictures/bloodshot-d-hold.jpg" alt="A sunlit hall. A split-flap board shows example builds under the words: See what your agents are making. One build, Breakwater, has stopped to ask: Dawn or dusk? A bee-shaped camera on a stand looks at you.">
       </picture>
       <video id="arrive" muted playsinline aria-hidden="true" tabindex="-1"></video>
       <video id="steps" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
@@ -47,7 +48,7 @@
 <section class="sun" id="hall">
   <div class="head"><h2 class="flap">This hall is code</h2>
     <p>One text file sets the board, the light and the camera. The bee and the eight pictures sit in files beside it. <a href="https://github.com/anomalyco/bloodshot">Bloodshot</a>, a free renderer, turned them into every picture of the hall on this page.</p></div>
-  <div class="view"><div class="set"><img src="../package/sample/pictures/bloodshot-d-hold.jpg" alt="" loading="lazy"><video id="day" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
+  <div class="view"><div class="set"><picture><source media="(max-aspect-ratio:1/1)" srcset="../package/sample/pictures/bloodshot-p-hold.jpg"><img src="../package/sample/pictures/bloodshot-d-hold.jpg" alt="" loading="lazy"></picture><video id="day" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video></div></div>
   <div class="dial"><label for="sun">Move the sun</label><input id="sun" type="range" min="0" max="1" step="0.0167" value="0.5"></div>
   <figure class="code"><pre><code>let day = <b id="dayv">0.50</b>
 s.directional(h.panel, v(0.76, mix(-0.50, -0.27, low * low), 0.42 - 1.64 * day).unit(), 0.9, warm)</code></pre>
@@ -56,7 +57,7 @@ s.directional(h.panel, v(0.76, mix(-0.50, -0.27, low * low), 0.42 - 1.64 * day).
 
 <section class="film">
   <div class="head"><h2 class="flap">Departures</h2>
-    <p>Our release film. Thirty seconds, made the same way. Turn the sound on: each clack comes from the same list that turns the flaps.</p></div>
+    <p>Our release film. Thirty seconds, made the same way. Turn the sound on: picture and sound come from the same code.</p></div>
   <video id="film" controls playsinline preload="none" poster="../package/sample/pictures/bloodshot-departures.jpg" src="../package/sample/pictures/bloodshot-departures.mp4" aria-label="Departures, a 30 second film. A flap board fills with builds, one stops to ask a question, and the bee turns to you. There is no speech."></video>
 </section>
 
@@ -64,11 +65,11 @@ s.directional(h.panel, v(0.76, mix(-0.50, -0.27, low * low), 0.42 - 1.64 * day).
   <div class="head"><h2 class="flap">Ways to use it</h2><p>We made and checked the first four. The last three are ideas.</p></div>
   <ol>
     <li><img src="../package/sample/pictures/bloodshot-board.jpg" alt="The real Swarm Cam screen with one finished session. Its preview is the hall, rendered with Bloodshot." loading="lazy">
-      <h3>See Bloodshot renders</h3><p>When Claude Code or Codex renders with Bloodshot inside a project, the pictures and clips appear in Swarm Cam by themselves. There is nothing to connect. This is the real screen, with a made-up session. <a href="https://github.com/bizkutzngrvy/swarm-cam/blob/main/tests/live/bloodshot.test.mjs">A test</a> feeds Swarm Cam a finished picture and clip on Mac, Windows and Linux. It does not run Bloodshot.</p></li>
+      <h3>See Bloodshot renders</h3><p>When Claude Code or Codex saves a Bloodshot render in its project folder while it works, Swarm Cam finds it. There is nothing to connect. <a href="https://github.com/bizkutzngrvy/swarm-cam/blob/main/bloodshot/README.md#what-works-with-bloodshot-means">What it finds, and what it skips</a>. This is the real screen, with a made-up session. <a href="https://github.com/bizkutzngrvy/swarm-cam/blob/main/tests/live/bloodshot.test.mjs">A test</a> feeds Swarm Cam a finished picture and clip. It does not run Bloodshot.</p></li>
     <li><img src="../package/sample/pictures/bloodshot-other.jpg" alt="The same hall and board with eight different pictures and names: Swarm Cam's own screens." loading="lazy">
       <h3>Put your own builds up</h3><p>The board reads eight pictures and a <a href="https://github.com/bizkutzngrvy/swarm-cam/blob/main/bloodshot/builds.txt">short list of names</a>. We changed both and rendered again. The code stayed the same.</p></li>
     <li><img src="../package/sample/pictures/bloodshot-departures.jpg" alt="A frame from Departures." loading="lazy">
-      <h3>Make a release film</h3><p>Picture and sound come from one plan, so they stay in step. <a href="https://github.com/bizkutzngrvy/swarm-cam/blob/main/bloodshot/departures.blood">Departures</a> is 1,800 frames.</p></li>
+      <h3>Make a release film</h3><p>Picture and sound come from one file of code. <a href="https://github.com/bizkutzngrvy/swarm-cam/blob/main/bloodshot/departures.blood">Departures</a> is 1,800 frames.</p></li>
     <li><img src="../package/sample/pictures/bloodshot-p-hold.jpg" alt="The tall phone version of the hall." loading="lazy">
       <h3>Build a page like this</h3><p>Wide and tall versions come from the same file. The phone gets its own board, not a crop.</p></li>
   </ol>
@@ -76,17 +77,18 @@ s.directional(h.panel, v(0.76, mix(-0.50, -0.27, low * low), 0.42 - 1.64 * day).
 </section>
 
 <section class="cost">
-  <div class="head"><h2 class="flap">What it takes</h2><p>Bloodshot times, measured on one Mac with Apple silicon that was busy with other work.</p></div>
+  <div class="head"><h2 class="flap">What it takes</h2><p>Bloodshot times, measured on one Apple M3 Pro Mac that was busy with other work. <a href="https://github.com/bizkutzngrvy/swarm-cam/blob/main/bloodshot/MEASURED.md">How we measured</a>.</p></div>
   <table>
-    <tr><th scope="row">First setup</th><td>Half a minute to 2 minutes</td></tr>
-    <tr><th scope="row">First build, from a clean copy</th><td>About 4 minutes</td></tr>
-    <tr><th scope="row">Build again after an edit</th><td>7 seconds to 3 minutes</td></tr>
-    <tr><th scope="row">One picture of the hall, 1920 wide</th><td id="per">About 1.4 seconds</td></tr>
+    <tr><th scope="row">First setup</th><td>30 seconds to 2 min 16 s</td></tr>
+    <tr><th scope="row">First build, from a clean copy</th><td>4 min 12 s</td></tr>
+    <tr><th scope="row">Build again after an edit</th><td>7 seconds to almost 3 minutes</td></tr>
+    <tr><th scope="row">One picture of the hall, 1920 wide</th><td>About 17 seconds</td></tr>
+    <tr><th scope="row">Each frame of a hall clip, 1920 wide</th><td>About 1.4 seconds</td></tr>
     <tr><th scope="row">All 1,800 frames of Departures</th><td>71 minutes</td></tr>
   </table>
   <h3>Where Bloodshot falls short</h3>
   <ul class="short">
-    <li>Bloodshot is version 0.1.1, and its makers say names will change in 0.2. Our script fetches the exact version we used.</li>
+    <li>Bloodshot is young and changes fast. We used its code from December 27, 2026, which is 189 changes after release 0.1.1. Our script fetches that exact code.</li>
     <li>We ran Bloodshot only on a Mac with Apple silicon. It also describes setups for Linux and Windows.</li>
     <li>Of Bloodshot's own 2,488 checks, 2,486 passed on our Mac. Two did not finish.</li>
     <li>Bloodshot's sound check still flags five spots in Departures.</li>
@@ -94,7 +96,7 @@ s.directional(h.panel, v(0.76, mix(-0.50, -0.27, low * low), 0.42 - 1.64 * day).
 </section>
 
 <section class="run" id="run">
-  <div class="head"><h2 class="flap">Run it yourself</h2><p>To render the hall yourself, you need a Mac with Apple silicon, Apple's command line tools and FFmpeg. The script keeps everything it downloads in one folder.</p></div>
+  <div class="head"><h2 class="flap">Run it yourself</h2><p>To render the hall yourself, you need a Mac with Apple silicon and macOS 15 or newer, up-to-date Apple command line tools, Python 3.9 or newer, and FFmpeg. The script keeps everything it downloads in one folder.</p></div>
   <pre><code id="build">git clone https://github.com/bizkutzngrvy/swarm-cam
 cd swarm-cam
 bash bloodshot/film.sh setup

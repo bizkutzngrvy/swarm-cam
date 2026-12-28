@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const PICTURES = '../package/sample/pictures/bloodshot-';
 const tall = matchMedia('(max-aspect-ratio:1/1)'), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+document.documentElement.classList.toggle('still', still);
 const view = () => (tall.matches ? 'p' : 'd');
 const clamp = x => Math.min(1, Math.max(0, x));
 const show = (el, on) => { el.style.visibility = on ? 'visible' : 'hidden'; };
@@ -36,6 +37,12 @@ if (!still) {
   document.querySelectorAll('.flap').forEach(h => seen.observe(h));
 }
 
+/** The whole clip is fetched first, so moving through it never waits for the network or needs a server that can skip ahead. */
+async function whole(src) {
+  try { const r = await fetch(src); if (r.ok) return URL.createObjectURL(await r.blob()); } catch { /* opened as a file */ }
+  return src;
+}
+
 /** A clip whose every frame can be shown on its own, moved by a number from 0 to 1. */
 class Strip {
   constructor(el, name) { this.el = el; this.name = name; this.want = 0; this.at = -1; el.addEventListener('seeked', () => this.step()); }
@@ -45,9 +52,7 @@ class Strip {
     this.src = src;
     this.ok = false;
     this.ready = (async () => {
-      // the whole clip is fetched first, so moving through it never waits for the network
-      let url = src;
-      try { const r = await fetch(src); if (r.ok) url = URL.createObjectURL(await r.blob()); } catch { /* opened as a file */ }
+      const url = await whole(src);
       await new Promise((done, fail) => { this.el.onloadeddata = done; this.el.onerror = fail; this.el.src = url; this.el.preload = 'auto'; this.el.load(); });
       try { await this.el.play(); } catch { /* some phones draw a clip only after it has played once */ }
       this.el.pause();
@@ -78,11 +83,13 @@ function place() {
   near.src = PICTURES + d + 'n-hold.jpg';
   if (steps.src) steps.load();
   given = null;
+  answer.pause();
   show(answer, false);
+  if (still) { near.hidden = false; $('goto').hidden = true; ask.classList.add('on'); tell('Breakwater is a made-up game build. Its agent needs one answer from you. Dawn or dusk?'); }
 }
 const reach = () => clamp(-walk.getBoundingClientRect().top / (walk.offsetHeight - innerHeight));
 function draw() {
-  const goal = still ? 0 : clamp(reach() / .82);
+  const goal = clamp(reach() / .82);
   where += (goal - where) * .16;
   if (Math.abs(goal - where) < .002) where = goal;
   const there = where > .985;
@@ -97,7 +104,7 @@ function draw() {
   going = where !== goal;
   if (going) requestAnimationFrame(draw);
 }
-const wake = () => { if (!going) { going = true; requestAnimationFrame(draw); } };
+const wake = () => { if (!going && !still) { going = true; requestAnimationFrame(draw); } };
 
 ask.onclick = async e => {
   const a = e.target.dataset.a;
@@ -107,10 +114,16 @@ ask.onclick = async e => {
   tell((a === 'dawn' ? 'Dawn' : 'Dusk') + ' it is. On your computer, you answer in Claude Code or Codex, and the picture updates in Swarm Cam.');
   say.tabIndex = -1;
   say.focus({ preventScroll: true });
-  answer.src = PICTURES + view() + 'n-' + a + '.mp4';
-  answer.onloadeddata = () => { if (given === a) show(answer, true); };
-  if (still) answer.onloadedmetadata = () => { answer.currentTime = answer.duration - .05; };
-  else answer.play().catch(() => {});
+  const ready = () => { if (given === a) show(answer, true); };
+  if (still) { // no motion: go straight to the finished picture
+    answer.onloadeddata = () => { answer.currentTime = answer.duration - .05; };
+    answer.onseeked = ready;
+    answer.preload = 'auto';
+  } else answer.onloadeddata = ready;
+  const src = PICTURES + view() + 'n-' + a + '.mp4', url = still ? await whole(src) : src;
+  if (given !== a) return;
+  answer.src = url;
+  if (still) answer.load(); else answer.play().catch(() => {});
 };
 $('goto').onclick = e => {
   e.preventDefault();
@@ -119,7 +132,7 @@ $('goto').onclick = e => {
 
 place();
 if (still) { // no walk: the question is shown up close at once
-  near.hidden = false; arrived(); $('goto').hidden = true; ask.classList.add('on');
+  arrived();
 } else {
   arrive.poster = PICTURES + view() + '-first.jpg';
   arrive.src = PICTURES + view() + '-arrive.mp4';
