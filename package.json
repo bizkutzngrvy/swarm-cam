@@ -34,6 +34,7 @@
     "package/board/pictures/README.md",
     "!package/pictures/*",
     "package/pictures/README.md",
+    "!package/sample/pictures/bloodshot-*",
     "!package/sample/pictures/projects.png",
     "!package/sample/pictures/traffic.jpg",
     "!**/.DS_Store",

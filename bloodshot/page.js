@@ -1,0 +1,152 @@
+'use strict';
+// Plays the hall. Every picture and clip was rendered ahead by Bloodshot from frontpage.blood; nothing is drawn here.
+const $ = id => document.getElementById(id);
+const PICTURES = '../package/sample/pictures/bloodshot-';
+const tall = matchMedia('(max-aspect-ratio:1/1)'), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const view = () => (tall.matches ? 'p' : 'd');
+const clamp = x => Math.min(1, Math.max(0, x));
+const show = (el, on) => { el.style.visibility = on ? 'visible' : 'hidden'; };
+
+// Headings become rows of flaps. The words stay readable as one text for screen readers.
+for (const h of document.querySelectorAll('.flap')) {
+  const text = h.textContent;
+  h.setAttribute('aria-label', text);
+  h.replaceChildren(...text.split(' ').map(word => {
+    const row = document.createElement('span');
+    row.setAttribute('aria-hidden', 'true');
+    row.append(...[...word].map(c => Object.assign(document.createElement('i'), { textContent: c })));
+    return row;
+  }));
+}
+if (!still) {
+  const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const seen = new IntersectionObserver(all => {
+    for (const { isIntersecting, target } of all) if (isIntersecting) {
+      seen.unobserve(target);
+      [...target.querySelectorAll('i')].forEach((el, k) => {
+        const end = el.textContent;
+        let left = 4 + (k % 5);
+        const turn = setInterval(() => {
+          el.textContent = left-- ? LETTERS[(end.charCodeAt(0) + left * 7) % 26] : end;
+          if (left < 0) clearInterval(turn);
+        }, 55 + k * 3);
+      });
+    }
+  }, { threshold: .6 });
+  document.querySelectorAll('.flap').forEach(h => seen.observe(h));
+}
+
+/** A clip whose every frame can be shown on its own, moved by a number from 0 to 1. */
+class Strip {
+  constructor(el, name) { this.el = el; this.name = name; this.want = 0; this.at = -1; el.addEventListener('seeked', () => this.step()); }
+  async load() {
+    const src = PICTURES + view() + '-' + this.name + '.mp4';
+    if (this.src === src) return this.ready;
+    this.src = src;
+    this.ok = false;
+    this.ready = (async () => {
+      // the whole clip is fetched first, so moving through it never waits for the network
+      let url = src;
+      try { const r = await fetch(src); if (r.ok) url = URL.createObjectURL(await r.blob()); } catch { /* opened as a file */ }
+      await new Promise((done, fail) => { this.el.onloadeddata = done; this.el.onerror = fail; this.el.src = url; this.el.preload = 'auto'; this.el.load(); });
+      try { await this.el.play(); } catch { /* some phones draw a clip only after it has played once */ }
+      this.el.pause();
+      this.ok = true;
+      this.at = -1;
+      this.step();
+    })().catch(() => { /* the still picture stays */ });
+    return this.ready;
+  }
+  to(x) { this.want = x; if (!this.el.seeking) this.step(); }
+  step() {
+    if (!this.ok || this.want === this.at) return;
+    this.at = this.want;
+    this.el.currentTime = clamp(this.at) * (this.el.duration - .04);
+  }
+}
+
+// ---- the walk to the question
+const walk = $('walk'), steps = new Strip($('steps'), 'walk'), arrive = $('arrive'), answer = $('answer'), near = $('near'), ask = $('ask'), say = $('say');
+const FIRST = say.textContent;
+let given = null, words = FIRST, where = 0, going = false;
+const tell = text => { if (words !== text) { words = text; say.textContent = text; } };
+const arrived = () => show(arrive, false);
+
+function place() {
+  const d = view();
+  $('hold').closest('picture').querySelector('source').srcset = PICTURES + 'p-hold.jpg';
+  near.src = PICTURES + d + 'n-hold.jpg';
+  if (steps.src) steps.load();
+  given = null;
+  show(answer, false);
+}
+const reach = () => clamp(-walk.getBoundingClientRect().top / (walk.offsetHeight - innerHeight));
+function draw() {
+  const goal = still ? 0 : clamp(reach() / .82);
+  where += (goal - where) * .16;
+  if (Math.abs(goal - where) < .002) where = goal;
+  const there = where > .985;
+  if (where > .004) arrived();
+  show($('steps'), steps.ok && where > .004);
+  steps.to(where);
+  near.hidden = !there;
+  ask.classList.toggle('on', there && !given);
+  $('goto').hidden = where > .02;
+  if (!there && given) { given = null; answer.pause(); show(answer, false); }
+  if (!given) tell(where < .3 ? FIRST : there ? 'Its agent needs one answer from you. Dawn or dusk?' : 'Breakwater is a made-up game build. Its agent stopped halfway to ask something.');
+  going = where !== goal;
+  if (going) requestAnimationFrame(draw);
+}
+const wake = () => { if (!going) { going = true; requestAnimationFrame(draw); } };
+
+ask.onclick = async e => {
+  const a = e.target.dataset.a;
+  if (!a) return;
+  given = a;
+  ask.classList.remove('on');
+  tell((a === 'dawn' ? 'Dawn' : 'Dusk') + ' it is. On your computer, you answer in Claude Code or Codex, and the picture updates in Swarm Cam.');
+  say.tabIndex = -1;
+  say.focus({ preventScroll: true });
+  answer.src = PICTURES + view() + 'n-' + a + '.mp4';
+  answer.onloadeddata = () => { if (given === a) show(answer, true); };
+  if (still) answer.onloadedmetadata = () => { answer.currentTime = answer.duration - .05; };
+  else answer.play().catch(() => {});
+};
+$('goto').onclick = e => {
+  e.preventDefault();
+  scrollTo({ top: walk.offsetTop + (walk.offsetHeight - innerHeight) * .9, behavior: 'smooth' });
+};
+
+place();
+if (still) { // no walk: the question is shown up close at once
+  near.hidden = false; arrived(); $('goto').hidden = true; ask.classList.add('on');
+} else {
+  arrive.poster = PICTURES + view() + '-first.jpg';
+  arrive.src = PICTURES + view() + '-arrive.mp4';
+  arrive.onended = arrive.onerror = arrived;
+  arrive.play().catch(arrived);
+  addEventListener('scroll', wake, { passive: true });
+  addEventListener('resize', wake);
+  addEventListener('load', () => steps.load());
+  wake();
+}
+tall.addEventListener('change', () => { arrived(); place(); if (day.src) day.load(); wake(); });
+
+// ---- the sun
+const day = new Strip($('day'), 'sun'), sun = $('sun');
+sun.oninput = () => { $('dayv').textContent = Number(sun.value).toFixed(2); show($('day'), day.ok); day.to(Number(sun.value)); };
+new IntersectionObserver((all, me) => { if (all.some(x => x.isIntersecting)) { me.disconnect(); day.to(.5); day.load().then(() => sun.oninput()); } }, { rootMargin: '600px' }).observe($('hall'));
+
+// ---- copy buttons
+const LINES = {
+  start: 'npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz',
+  build: $('build').textContent,
+};
+for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => {
+  const line = LINES[b.dataset.copy];
+  try { await navigator.clipboard.writeText(line); } catch {
+    const t = Object.assign(document.createElement('textarea'), { value: line });
+    document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+  }
+  b.textContent = 'Copied. Paste in your terminal';
+};

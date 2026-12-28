@@ -49,6 +49,12 @@ Switch views anytime in [Layout studio](docs/studio.md) (Focus, Project wall, Co
 
 **Other tools:** They can report by hand. Download the ZIP, start Swarm Cam from that folder, and follow [Add another tool](docs/start.md#add-another-tool).
 
+## Works with Bloodshot
+
+[Bloodshot](https://github.com/anomalyco/bloodshot) turns code into pictures and films with real light. When Claude Code or Codex renders with it inside a project, the pictures and clips appear on your board by themselves.
+
+**[See the page we made with it](https://bizkutzngrvy.github.io/swarm-cam/bloodshot/)**, or [build both films yourself](bloodshot/README.md). Rendering was tested on Macs with Apple silicon only. Swarm Cam does not need Bloodshot, and Bloodshot's makers did not make or endorse this.
+
 ## Private and local
 
 It only reads, and nothing leaves your computer: no account, cloud, or tracking. What you type to an agent is not shown. Session names and agents' questions are. It hides commands, code, and anything that looks like a password or key in them, but [it cannot catch everything](SECURITY.md#what-swarm-cam-shows). Keep the board off camera and use **Stream desk**, where nothing goes on air until you approve it.
