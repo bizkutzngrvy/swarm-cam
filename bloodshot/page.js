@@ -82,14 +82,17 @@ function place() {
   $('hold').closest('picture').querySelector('source').srcset = PICTURES + 'p-hold.jpg';
   near.src = PICTURES + d + 'n-hold.jpg';
   if (steps.src) steps.load();
-  given = null;
   answer.pause();
   show(answer, false);
-  if (still) { near.hidden = false; $('goto').hidden = true; ask.classList.add('on'); tell('Breakwater is a made-up game build. Its agent needs one answer from you. Dawn or dusk?'); }
+  if (still) { near.hidden = false; $('goto').hidden = true; }
+  if (given) reply(given, true); // turning the phone keeps the answer
+  else if (still) { ask.classList.add('on'); tell('Breakwater is a made-up game build. Its agent needs one answer from you. Dawn or dusk?'); }
 }
+let along = 0; // how far along the walk the visitor was, kept when the phone is turned
 const reach = () => clamp(-walk.getBoundingClientRect().top / (walk.offsetHeight - innerHeight));
 function draw() {
-  const goal = clamp(reach() / .82);
+  along = reach();
+  const goal = clamp(along / .82);
   where += (goal - where) * .16;
   if (Math.abs(goal - where) < .002) where = goal;
   const there = where > .985;
@@ -106,7 +109,7 @@ function draw() {
 }
 const wake = () => { if (!going && !still) { going = true; requestAnimationFrame(draw); } };
 
-ask.onclick = async e => {
+ask.onclick = e => {
   const a = e.target.dataset.a;
   if (!a) return;
   given = a;
@@ -114,17 +117,23 @@ ask.onclick = async e => {
   tell((a === 'dawn' ? 'Dawn' : 'Dusk') + ' it is. On your computer, you answer in Claude Code or Codex, and the picture updates in Swarm Cam.');
   say.tabIndex = -1;
   say.focus({ preventScroll: true });
+  reply(a, still);
+};
+/** Plays the answer, or goes straight to its finished picture. */
+async function reply(a, done) {
+  const name = PICTURES + view() + 'n-' + a + '.mp4';
   const ready = () => { if (given === a) show(answer, true); };
-  if (still) { // no motion: go straight to the finished picture
+  answer.onseeked = null;
+  if (done) {
     answer.onloadeddata = () => { answer.currentTime = answer.duration - .05; };
     answer.onseeked = ready;
     answer.preload = 'auto';
   } else answer.onloadeddata = ready;
-  const src = PICTURES + view() + 'n-' + a + '.mp4', url = still ? await whole(src) : src;
-  if (given !== a) return;
+  const url = done ? await whole(name) : name;
+  if (given !== a || name !== PICTURES + view() + 'n-' + a + '.mp4') return;
   answer.src = url;
-  if (still) answer.load(); else answer.play().catch(() => {});
-};
+  if (done) answer.load(); else answer.play().catch(() => {});
+}
 $('goto').onclick = e => {
   e.preventDefault();
   scrollTo({ top: walk.offsetTop + (walk.offsetHeight - innerHeight) * .9, behavior: 'smooth' });
@@ -143,7 +152,13 @@ if (still) { // no walk: the question is shown up close at once
   addEventListener('load', () => steps.load());
   wake();
 }
-tall.addEventListener('change', () => { arrived(); place(); if (day.src) day.load(); wake(); });
+tall.addEventListener('change', () => {
+  arrived();
+  if (!still) scrollTo({ top: walk.offsetTop + (walk.offsetHeight - innerHeight) * along, behavior: 'instant' });
+  place();
+  if (day.src) day.load();
+  wake();
+});
 
 // ---- the sun
 const day = new Strip($('day'), 'sun'), sun = $('sun');

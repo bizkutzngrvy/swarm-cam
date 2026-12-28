@@ -6,7 +6,7 @@
 
 ## What "works with Bloodshot" means
 
-Bloodshot writes PNG pictures and MP4 clips. Swarm Cam already shows both. When a Claude Code or Codex session saves a render in its project folder while it works, Swarm Cam finds it. There is no plug-in and nothing to connect.
+Bloodshot writes PNG pictures and MP4 clips. Swarm Cam already shows both. When a Claude Code or Codex session saves a render in its project folder while it works, Swarm Cam can find it. There is no plug-in and nothing to connect.
 
 - Save renders in a folder such as `renders`, no more than a few folders deep. Swarm Cam skips folders named `target`, `tmp` and `cache`, and Bloodshot builds into `target`.
 - A render that lands up to 15 minutes after the session's last step still counts. Each session keeps its newest eight. A picture can be up to 40 MB and a clip up to 150 MB.
