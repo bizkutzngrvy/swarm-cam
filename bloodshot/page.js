@@ -154,7 +154,7 @@ if (still) { // no walk: the question is shown up close at once
 }
 tall.addEventListener('change', () => {
   arrived();
-  if (!still) scrollTo({ top: walk.offsetTop + (walk.offsetHeight - innerHeight) * along, behavior: 'instant' });
+  if (!still && along > 0 && along < 1) scrollTo({ top: walk.offsetTop + (walk.offsetHeight - innerHeight) * along, behavior: 'instant' });
   place();
   if (day.src) day.load();
   wake();
