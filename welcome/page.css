@@ -44,50 +44,36 @@ main>section:not(.walk){padding:clamp(72px,10vw,150px) clamp(18px,4vw,56px) 0}
 .head{display:grid;gap:26px;margin-bottom:clamp(30px,4vw,56px)}
 .head p{margin:0;max-width:46em;font-size:clamp(18px,1.7vw,24px);line-height:1.45;text-wrap:pretty}
 
-.sun .view{aspect-ratio:2.1006;margin:0 calc(-1*clamp(18px,4vw,56px))}
-.dial{display:flex;align-items:center;gap:24px;padding:22px 0 18px;font-weight:650}
-.dial input{flex:1;appearance:none;height:44px;background:linear-gradient(#0000 20px,#6b655a 20px 23px,#0000 23px);cursor:ew-resize}
-.dial input::-webkit-slider-thumb{appearance:none;width:26px;height:44px;background:#f0a73a;border:0}
-.dial input::-moz-range-thumb{width:26px;height:44px;background:#f0a73a;border:0;border-radius:0}
-pre{margin:0;padding:22px 24px;background:#0e0f11;overflow-x:auto;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace;color:#d8d1be}
-pre b{color:#ffc56b}
-figure{margin:0}figcaption{padding-top:12px;font-size:17px;color:#c9c1ae}
+pre{margin:0;padding:22px 24px;background:#0e0f11;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace;color:#d8d1be}
 
 .film video{width:100%;height:auto;aspect-ratio:16/9;background:#000}
 
-.uses ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:7fr 5fr;gap:clamp(40px,5vw,72px) clamp(24px,3vw,48px)}
-.uses ol img{width:100%;aspect-ratio:16/9;object-fit:cover}
-.uses ol li:nth-child(3){order:4}.uses ol li:nth-child(4){order:3}
-.uses li:nth-child(2) img{aspect-ratio:auto;height:auto}
-.uses li:nth-child(4) img{object-position:50% 34%}
+.uses ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:7fr 4fr;grid-template-rows:auto 1fr;gap:clamp(40px,5vw,72px) clamp(24px,3vw,48px)}
+.uses ol img{width:100%;height:auto}
+.uses li:nth-child(2){grid-area:1/2/3/3}
 h3{margin:20px 0 8px;font-size:clamp(21px,2vw,28px);line-height:1.2}
 .uses li p{margin:0;max-width:34em}
-.ideas{margin-top:clamp(40px,5vw,72px);padding-top:24px;border-top:1px solid #4a4a4d}
-.ideas h3{margin-top:0}.ideas ul,.short{margin:0;padding-left:1.1em;display:grid;gap:8px;max-width:48em}
+.short{margin:0;padding-left:1.1em;display:grid;gap:8px;max-width:48em}
 
-table{border-collapse:collapse;width:100%;font-size:clamp(18px,2vw,28px)}
-th,td{text-align:left;padding:16px 0;border-bottom:1px solid #4a4a4d;font-weight:400}
-td{text-align:right;font-weight:700;color:#ffc56b}
-.cost h3{margin-top:56px}
+.run h3{margin-top:56px}
 .row{display:flex;flex-wrap:wrap;gap:16px;margin:22px 0 0}
 footer{margin-top:clamp(80px,10vw,150px);padding:28px clamp(18px,4vw,56px) 40px;border-top:6px solid #2b2d31;font-size:16px;color:#c9c1ae}
 footer p{margin:0;max-width:60em}
+footer summary{width:fit-content;padding:12px 0;color:#f3ecd8;font-weight:650;cursor:pointer}
+footer summary:hover{text-decoration:underline}
 
 @media (max-aspect-ratio:1/1){
   .set{--r:.4621}
   .walk .set{top:0;transform:translate(calc((100cqw - 100%)*.5),0)}
-  .sun .view{aspect-ratio:.72}.sun .set{top:0;transform:translate(calc((100cqw - 100%)*.5),-14%)}
   .stage{grid-template-rows:1fr;min-height:0}
   .strip{position:absolute;inset:auto 0 0;flex-wrap:wrap;padding:14px 18px 16px;gap:12px;min-height:0}
   .strip p{flex:1 1 100%}.strip>.b{display:none}.strip>.go{flex:1;min-height:46px}
   .tile{left:51%;top:50.7%;width:38.4%;height:10%}
   .ask{left:9.5%;top:38%;width:38%}
   .ask button{min-height:48px;font-size:19px}
-  header{padding:16px 18px}header img{height:32px}
+  header{padding:16px 18px}header img{height:32px}header nav{gap:20px}header nav a{white-space:nowrap}header nav a[href="#see"]{display:none}
 }
 @media (max-width:760px){
-  .uses ol{grid-template-columns:1fr}.uses ol li{order:0!important}
-  .dial{flex-wrap:wrap;gap:4px}.dial label,.dial input{flex:1 1 100%}
-  tr{display:block;border-bottom:1px solid #4a4a4d;padding:14px 0}th,td{display:block;border:0;padding:0;text-align:left}
+  .uses ol{grid-template-columns:1fr}.uses li:nth-child(2){grid-area:auto}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.walk{height:auto}.stage{position:relative}}

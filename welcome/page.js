@@ -1,7 +1,7 @@
 'use strict';
-// Plays the hall. Every picture and clip was rendered ahead by Bloodshot from frontpage.blood; nothing is drawn here.
+// Plays the hall. Every picture and clip was rendered ahead of time from films/frontpage.blood; nothing is drawn here.
 const $ = id => document.getElementById(id);
-const PICTURES = '../package/sample/pictures/bloodshot-';
+const PICTURES = '../package/sample/pictures/hall-';
 const tall = matchMedia('(max-aspect-ratio:1/1)'), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
 document.documentElement.classList.toggle('still', still);
 const view = () => (tall.matches ? 'p' : 'd');
@@ -158,25 +158,22 @@ tall.addEventListener('change', () => {
   arrived();
   if (!still && along > 0 && along < 1) scrollTo({ top: walk.offsetTop + (walk.offsetHeight - innerHeight) * along, behavior: 'instant' });
   place();
-  if (day.src) day.load();
   wake();
 });
-
-// ---- the sun
-const day = new Strip($('day'), 'sun'), sun = $('sun');
-sun.oninput = () => { $('dayv').textContent = Number(sun.value).toFixed(2); show($('day'), day.ok); day.to(Number(sun.value)); };
-new IntersectionObserver((all, me) => { if (all.some(x => x.isIntersecting)) { me.disconnect(); day.to(.5); day.load().then(() => sun.oninput()); } }, { rootMargin: '600px' }).observe($('hall'));
 
 // ---- copy buttons
 const LINES = {
   start: 'npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz',
-  build: $('build').textContent,
+  askai: $('askai').textContent,
 };
+const PASTE = { start: 'Copied. Paste in your terminal', askai: 'Copied. Paste in Claude Code or Codex' };
+const FAILED = { start: 'Not copied. Select from npx onward in Start', askai: 'Not copied. Select the text above' };
 for (const b of document.querySelectorAll('[data-copy]')) b.onclick = async () => {
   const line = LINES[b.dataset.copy];
+  let copied = true;
   try { await navigator.clipboard.writeText(line); } catch {
     const t = Object.assign(document.createElement('textarea'), { value: line });
-    document.body.append(t); t.select(); document.execCommand('copy'); t.remove();
+    document.body.append(t); t.select(); copied = document.execCommand('copy'); t.remove();
   }
-  b.textContent = 'Copied. Paste in your terminal';
+  b.textContent = copied ? PASTE[b.dataset.copy] : FAILED[b.dataset.copy];
 };

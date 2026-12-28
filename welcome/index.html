@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swarm Cam: see what your agents are making</title>
+<meta name="description" content="One local screen to see what Claude Code and Codex are making. Read-only, no account, nothing leaves your computer.">
+<link rel="canonical" href="https://bizkutzngrvy.github.io/swarm-cam/welcome/">
+<meta property="og:title" content="Swarm Cam: see what your agents are making">
+<meta property="og:description" content="One local screen to see what Claude Code and Codex are making.">
+<meta property="og:image" content="https://bizkutzngrvy.github.io/swarm-cam/package/sample/pictures/hall-d-hold.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../type.css">
+<link rel="stylesheet" href="page.css">
+<noscript><link rel="stylesheet" href="plain.css"></noscript>
+</head>
+<body>
+<header>
+  <a href="#top" aria-label="Swarm Cam, back to the top"><img src="../media/logo.svg" alt="" width="162" height="40"></a>
+  <nav><a href="#see">What you see</a><a href="#start">Start</a><a href="https://github.com/bizkutzngrvy/swarm-cam">GitHub</a></nav>
+</header>
+<main id="top">
+
+<section class="walk" id="walk" aria-label="The hall">
+  <div class="stage">
+    <div class="view"><div class="set" id="set">
+      <picture>
+        <source media="(max-aspect-ratio:1/1)" srcset="../package/sample/pictures/hall-p-hold.jpg">
+        <img id="hold" src="../package/sample/pictures/hall-d-hold.jpg" alt="A sunlit hall. A split-flap board shows example builds under the words: See what your agents are making. One build, Breakwater, has stopped to ask: Dawn or dusk? A bee-shaped camera on a stand looks at you.">
+      </picture>
+      <video id="arrive" muted playsinline aria-hidden="true" tabindex="-1"></video>
+      <video id="steps" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+      <img id="near" alt="" hidden>
+      <video id="answer" muted playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+      <a class="tile" id="goto" href="#ask"><span class="sr">Walk up to the question</span></a>
+      <div class="ask" id="ask" role="group" aria-label="Breakwater asks: dawn or dusk?"><button data-a="dawn">Dawn</button><button data-a="dusk">Dusk</button></div>
+    </div></div>
+    <div class="strip">
+      <h1 class="sr">See what your agents are making</h1>
+      <p id="say" aria-live="polite">One local screen to see what Claude Code and Codex are making. It is read-only, and nothing leaves your computer.</p>
+      <button class="go" data-copy="start">Copy start command</button>
+      <a class="b" href="#start">Other ways to start</a>
+    </div>
+  </div>
+</section>
+
+<section class="uses" id="see">
+  <div class="head"><h2 class="flap">What you see</h2><p>One browser tab with your last 24 hours of builds. Swarm Cam finds Claude Code and Codex sessions on your computer by itself. These screens show the built-in example.</p></div>
+  <ol>
+    <li><img src="../media/wall.png" alt="The Swarm Cam overview: eight example projects, each with its latest picture, thread and model." width="1600" height="1000" loading="lazy">
+      <h3>The work, not the logs</h3><p>The latest pictures Swarm Cam finds, in one grid, with the agent that made each one.</p></li>
+    <li><img src="../media/needs-you.png" alt="The Needs you bar. An example thread asks: Dawn or dusk?" width="780" height="1244" loading="lazy">
+      <h3>Who needs you</h3><p>Questions and stuck work stay at the top. You answer in Claude Code or Codex, and the board catches up.</p></li>
+    <li><img src="../media/stream-desk.png" alt="Stream desk, a private window with one picture waiting for review. Nothing is on air." width="1440" height="950" loading="lazy">
+      <h3>On air only when you say so</h3><p>Streaming? Check one picture in private, then press Show on air. Capture the audience window, never the main board.</p></li>
+  </ol>
+</section>
+
+<section class="film">
+  <div class="head"><h2 class="flap">Departures</h2>
+    <p>Thirty seconds. The board fills up, one build stops to ask, and the bee turns to you. Turn the sound on.</p></div>
+  <video id="film" controls playsinline preload="none" poster="../package/sample/pictures/hall-departures.jpg" src="../package/sample/pictures/hall-departures.mp4" aria-label="Departures, a 30 second film. A flap board fills with builds, one stops to ask a question, and the bee turns to you. There is no speech."></video>
+</section>
+
+<section class="run" id="start">
+  <div class="head"><h2 class="flap">Start</h2><p>You need <a href="https://nodejs.org">Node 20 or newer</a>, a free download. Copy this into Claude Code or Codex, and it does the rest.</p></div>
+  <pre><code id="askai">Check if I have Node 20 or newer, and help me install it from nodejs.org if not. Then start Swarm Cam in the background with this line and give me the link: npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz</code></pre>
+  <p class="row"><button class="go" data-copy="askai">Copy for your AI</button><a class="b" href="https://github.com/bizkutzngrvy/swarm-cam#start">Start it yourself</a></p>
+  <h3>Private and local</h3>
+  <ul class="short">
+    <li>It only reads. There is no account, no cloud and no tracking.</li>
+    <li>It hides commands, code, and anything that looks like a password or key. <a href="https://github.com/bizkutzngrvy/swarm-cam/blob/main/SECURITY.md#what-swarm-cam-shows">It cannot catch everything</a>.</li>
+  </ul>
+</section>
+</main>
+<footer>
+  <p>Swarm Cam is free under the MIT License.</p>
+  <details><summary>Credits</summary><p>Hall and film made with <a href="https://github.com/anomalyco/bloodshot">Bloodshot</a>. Video files made with <a href="https://github.com/FFmpeg/FFmpeg">FFmpeg</a>. Page tests run on <a href="https://github.com/microsoft/playwright">Playwright</a>. Lettering built with <a href="https://github.com/fonttools/fonttools">FontTools</a>.</p></details>
+</footer>
+<script src="page.js"></script>
+</body>
+</html>
