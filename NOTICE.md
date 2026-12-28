@@ -22,6 +22,10 @@ Optional render scripts overwrite intermediate outputs; inspect them before runn
 
 "Where's my car?", the film linked from the README, is hosted by GitHub and is not part of this repository. It shows the fictional example board. Its pilot, scenery, and car pictures were made with an AI image generator, and its music with ElevenLabs. The MIT License does not cover the film or its music.
 
+## The Bloodshot films
+
+The hall in [bloodshot](bloodshot) and the film "Departures" were rendered from the code in that folder with [Bloodshot](https://github.com/anomalyco/bloodshot) at commit a6574e5 (189 commits after 0.1.1), copyright 2026 Anomaly, MIT License. Bloodshot is downloaded by the build script and is not included here. The project makes no claim of endorsement or partnership. The `bloodshot-*` files in `package/sample/pictures` are those renders and the pictures they use: the fictional sample pictures described above, Swarm Cam's own screens, lettering set in Handheld, and a plaster texture made by `bloodshot/wall.py`. The sound in "Departures" is made by the film's code.
+
 ## Type and lettering
 
 The [type drawings](tools/type/build.py) and Handheld lettering in `brand/` were created for Swarm Cam and ship with the project under the MIT License. No third-party font files or game logos are included. FontTools, Brotli, and Skia PathOps are optional build tools. See [Type and wordmarks](docs/type.md) for coverage and rebuild instructions.

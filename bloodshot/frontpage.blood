@@ -1,0 +1,617 @@
+/// The first screen of the Swarm Cam page. The same set as Departures: a split-flap board fills with AI builds,
+/// one stops to ask, and both answers are filmed. One unit is one metre.
+/// Reads SWARM_ASSETS (pictures, bee, builds.txt). SWARM_TALL=1 builds the phone board, two builds wide.
+/// SWARM_SUN=1 leaves the board waiting and moves the sun instead, from early to late, over the 15 seconds.
+/// SWARM_NEAR=1 holds the camera where the walk ends, in front of the question.
+namespace bloodshot.frontpage
+
+priv fn v(x: f32, y: f32, z: f32) -> bloodshot.V3 { bloodshot.v3(x, y, z) }
+
+// ---- the clock, seconds ----
+priv const ASK: f32 = 3.3     // one build starts to change and stops
+priv const DAWN: f32 = 6.0    // answer one
+priv const DUSK: f32 = 9.0    // answer two, from the same question
+priv const WALK: f32 = 12.0   // the camera walks from the page view to the question
+priv const END: f32 = 15.0
+
+// ---- the board, metres. Row 0 is the top row. ----
+priv const PIC_COLS: u64 = 10
+priv const PIC_ROWS: u64 = 5
+priv const LINE: u64 = 20
+priv const PER: u64 = 90      // flaps in one build: 50 for the picture, two lines of 20
+
+@derive(Copy)
+priv struct Board { tall: bool, near: bool, sun: bool, cols: u64, tiles: u64, heads: u64, head_line: u64, head_step: f32, top_gap: f32, w: f32, h: f32, y: f32 }
+priv fn board_of(tall: bool, near: bool, sun: bool) -> Board {
+    if tall { Board { tall, near, sun, cols: 2, tiles: 6, heads: 34, head_line: 17, head_step: 3.3 / 17.0, top_gap: 0.74, w: 3.3, h: 4.66, y: 1.35 } }
+    else { Board { tall, near, sun, cols: 4, tiles: 8, heads: 33, head_line: 33, head_step: 0.203125, top_gap: 0.43, w: 6.7, h: 2.99, y: 1.22 } }
+}
+/// Which build stops to ask: the one called BREAKWATER sits third in the lower row, or last on the tall board.
+priv fn stuck_tile(b: Board) -> u64 { if b.tall { 5u64 } else { 6u64 } }
+priv fn build_at(b: Board, tile: u64) -> u64 {
+    let tall: [u64; 6] = [0, 1, 2, 4, 7, 6]
+    if b.tall { tall[tile] } else { tile }
+}
+
+priv const NO_IMAGE: u32 = 0xFFFFu32
+/// What one flap shows: a letter (glyph, tint) or its own piece of a picture.
+@derive(Copy)
+priv struct Face { image: u32, glyph: u32, tint: u32 }
+priv fn letter(g: u32, tint: u32) -> Face { Face { image: NO_IMAGE, glyph: g, tint } }
+priv fn piece(image: u32) -> Face { Face { image, glyph: 0u32, tint: 0u32 } }
+
+@derive(Copy)
+priv struct Turn { at: f32, face: Face }
+/// One flap unit. `slot` picks the meshes that hold its piece of a picture.
+@derive(Copy)
+priv struct Cell { x: f32, y: f32, w: f32, h: f32, slot: u64, first: u64, count: u64 }
+
+priv struct BeePart { group: u32, mesh: bloodshot.MeshId, finish: u64 }
+
+pub struct Hall {
+    priv board: Board
+    priv cells: Vec<Cell>
+    priv turns: Vec<Turn>
+    priv tops: Vec<bloodshot.MeshId>
+    priv bottoms: Vec<bloodshot.MeshId>
+    priv glyph_tops: Vec<bloodshot.MeshId>
+    priv glyph_bottoms: Vec<bloodshot.MeshId>
+    priv inks: Vec<bloodshot.Material3D>
+    priv prints: Vec<bloodshot.Material3D>
+    priv bee: Vec<BeePart>
+    priv finishes: Vec<bloodshot.Material3D>
+    priv case_mesh: bloodshot.MeshId
+    priv case_finish: bloodshot.Material3D
+    priv back_mesh: bloodshot.MeshId
+    priv plate_mesh: bloodshot.MeshId
+    priv plate_finish: bloodshot.Material3D
+    priv panel: bloodshot.MeshId
+    priv floor_mesh: bloodshot.MeshId
+    priv floor_finish: bloodshot.Material3D
+    priv wall_mesh: bloodshot.MeshId, skirt_mesh: bloodshot.MeshId, joint_mesh: bloodshot.MeshId
+    priv wall_finish: bloodshot.Material3D
+    priv side_mesh: bloodshot.MeshId
+    priv far_mesh: bloodshot.MeshId
+}
+
+// ---- small sums ----
+priv fn mix(a: f32, b: f32, u: f32) -> f32 { a + (b - a) * u }
+priv fn glide(t: f32, from: f32, to: f32) -> f32 { bloodshot.crane_travel(t, from, to, 0.42 * (to - from)) }
+priv fn chance(seed: u64) -> f32 {
+    let h = (seed + 1) * 2654435761u64
+    h = (h ^ (h >> 15u32)) % 4294967296u64
+    h = (h * 2246822519u64) % 4294967296u64
+    h = h ^ (h >> 13u32)
+    (h % 100003u64).to_f32() / 100003.0
+}
+
+// ---- half a flap as a mesh in a 1 x 1 cell, hinge at y = 0, outer corners cut ----
+priv fn half(top: bool, u0: f32, u1: f32, v0: f32, v1: f32) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let s: f32 = if top { 1.0 } else { -1.0 }
+    let xs: [f32; 6] = [-0.478, 0.478, 0.478, 0.440, -0.440, -0.478]
+    let ys: [f32; 6] = [0.008, 0.008, 0.452, 0.482, 0.482, 0.452]
+    let n = v(0.0, 0.0, 1.0)
+    for i in 0..6u64 {
+        let y = s * ys[i]
+        m.vertex(v(xs[i], y, 0.0), n, mix(u0, u1, xs[i] + 0.5), mix(v0, v1, y + 0.5))
+    }
+    for i in 1..5u64 {
+        if top { m.triangle(0, i, i + 1) } else { m.triangle(0, i + 1, i) }
+    }
+    m
+}
+
+priv fn glyph_of(b: u8) -> u32 {
+    if b >= 65u8 && b <= 90u8 { return (b - 64u8).to_u32() }
+    if b >= 48u8 && b <= 57u8 { return (b - 48u8).to_u32() + 27u32 }
+    if b == 63u8 { return 37u32 }
+    if b == 39u8 { return 38u32 }
+    if b == 45u8 { return 39u32 }
+    if b == 46u8 { return 40u32 }
+    if b == 47u8 { return 41u32 }
+    0u32
+}
+
+// ---- writing the score of the board: every turn of every flap, before the first frame ----
+priv struct Planner { plans: Vec<Vec<Turn>>, places: Vec<Cell> }
+
+priv fn Planner.put(mut p: Planner, cell: u64, at: f32, face: Face) { p.plans[cell].push(Turn { at, face }) }
+
+priv fn tile_first(b: Board, tile: u64) -> u64 { b.heads + tile * PER }
+priv fn tile_x(b: Board, tile: u64) -> f32 { -0.5 * b.w + (tile % b.cols).to_f32() * 1.7 }
+priv fn tile_top(b: Board, tile: u64) -> f32 { b.y + b.h - b.top_gap - (tile / b.cols).to_f32() * 1.36 }
+
+/// A picture sweeps over a tile from the left, one flap after the other.
+priv fn Planner.sweep(mut p: Planner, first: u64, at: f32, image: u32, span: f32) {
+    for r in 0..PIC_ROWS { for c in 0..PIC_COLS {
+        let i = first + r * PIC_COLS + c
+        let u = (c.to_f32() + 0.55 * r.to_f32()) / 11.2
+        p.put(i, at + span * (u + 0.10 * chance(i * 7 + image.to_u64())), piece(image))
+    } }
+}
+/// The start of the next picture: the flaps left of a slanted line go dark, and there it stops.
+priv fn Planner.stop(mut p: Planner, first: u64, at: f32) {
+    for r in 0..PIC_ROWS { for c in 0..PIC_COLS {
+        let u = c.to_f32() + 0.55 * r.to_f32()
+        if u < 6.0 { p.put(first + r * PIC_COLS + c, at + 0.75 * u / 6.4, letter(0u32, CREAM)) }
+    } }
+}
+/// A line of letters. Each flap runs through a few letters before it lands.
+priv fn Planner.line(mut p: Planner, first: u64, cells: u64, at: f32, text: str, tint: u32, steps: u64, span: f32) {
+    let b = std.bytes.of_str(text)
+    for i in 0..cells {
+        let goal = if i < b.len() { glyph_of(b[i]) } else { 0u32 }
+        let start = at + span * i.to_f32() / cells.to_f32()
+        let n = steps + (chance((first + i) * 13 + 5) * 3.0).to_u64()
+        for k in 0..n {
+            let g = 1u32 + (chance((first + i) * 31 + k * 17) * 25.9).to_u32()
+            if goal != 0u32 || k == 0 { p.put(first + i, start + k.to_f32() * 0.085, letter(g, tint)) }
+        }
+        p.put(first + i, start + (if goal == 0u32 { 1u64 } else { n }).to_f32() * 0.085, letter(goal, tint))
+    }
+}
+
+priv const CREAM: u32 = 0u32
+priv const AMBER: u32 = 1u32
+priv const PIC_DAWN: u32 = 8u32
+priv const PIC_DUSK: u32 = 9u32
+
+priv struct Build { name: str, job: str }
+
+priv fn plan(b: Board, builds: Vec<Build>) -> Planner {
+    let p = Planner { plans: [], places: [] }
+    for i in 0..b.heads {
+        let row = (i / b.head_line).to_f32()
+        let w = b.head_step * 0.985
+        p.places.push(Cell { x: -0.5 * b.w + 0.5 * b.head_step + (i % b.head_line).to_f32() * b.head_step, y: b.y + b.h - 0.145 - 0.31 * row
+            w, h: 0.29, slot: 0, first: 0, count: 0 })
+    }
+    for tile in 0..b.tiles {
+        let x0 = tile_x(b, tile)
+        let y0 = tile_top(b, tile)
+        for r in 0..PIC_ROWS { for c in 0..PIC_COLS {
+            p.places.push(Cell { x: x0 + 0.16 * (c.to_f32() + 0.5), y: y0 - 0.18 * (r.to_f32() + 0.5), w: 0.16, h: 0.18
+                slot: r * PIC_COLS + c, first: 0, count: 0 })
+        } }
+        for row in 0..2u64 { for c in 0..LINE {
+            p.places.push(Cell { x: x0 + 0.08 * (c.to_f32() + 0.5), y: y0 - 0.95 - 0.0575 - row.to_f32() * 0.135, w: 0.08, h: 0.115
+                slot: 0, first: 0, count: 0 })
+        } }
+    }
+    for _i in 0..p.places.len() { p.plans.push([Turn { at: -10.0, face: letter(0u32, CREAM) }]) }
+
+    if b.tall {
+        p.line(0, b.head_line, 0.35, "SEE WHAT YOUR", CREAM, 4, 0.7)
+        p.line(b.head_line, b.head_line, 0.65, "AGENTS ARE MAKING", CREAM, 4, 0.7)
+    } else { p.line(0, b.heads, 0.35, "SEE WHAT YOUR AGENTS ARE MAKING", CREAM, 4, 1.1) }
+    for tile in 0..b.tiles {
+        let k = build_at(b, tile)
+        let t = tile_first(b, tile)
+        let at = 0.15 + 0.24 * tile.to_f32()
+        p.sweep(t, at, k.to_u32(), 0.85)
+        p.line(t + 50, LINE, at + 0.35, builds[k].name, CREAM, 3, 0.45)
+        p.line(t + 70, LINE, at + 0.60, builds[k].job, CREAM, 3, 0.45)
+    }
+    // one build stops half way with a question; then each answer, from the same question
+    let s = tile_first(b, stuck_tile(b))
+    p.stop(s, ASK)
+    p.line(s + 70, LINE, ASK + 0.6, "DAWN OR DUSK?", AMBER, 3, 0.35)
+    p.line(s + 70, LINE, DAWN + 0.1, "DAWN", CREAM, 3, 0.35)
+    p.sweep(s, DAWN + 0.3, PIC_DAWN, 0.75)
+    for q in [DAWN + 1.7, DUSK + 1.7] {
+        p.sweep(s, q, 6u32, 0.05)
+        p.stop(s, q + 0.3)
+        p.line(s + 70, LINE, q + 0.1, "DAWN OR DUSK?", AMBER, 1, 0.1)
+    }
+    p.line(s + 70, LINE, DUSK + 0.1, "DUSK", CREAM, 3, 0.35)
+    p.sweep(s, DUSK + 0.3, PIC_DUSK, 0.75)
+    // the lists above are written out of order; every flap needs its own turns in time order
+    for i in 0..p.plans.len() {
+        let n = p.plans[i].len()
+        for a in 1..n {
+            let j = a
+            while j > 0 && p.plans[i][j - 1].at > p.plans[i][j].at {
+                let hold = p.plans[i][j]
+                p.plans[i][j] = p.plans[i][j - 1]
+                p.plans[i][j - 1] = hold
+                j -= 1
+            }
+        }
+    }
+    p
+}
+
+priv const FLIP_S: f32 = 0.115
+
+priv fn Hall.print_of(h: Hall, f: Face) -> bloodshot.Material3D {
+    if f.image == NO_IMAGE { h.inks[f.tint.to_u64()].clone() } else { h.prints[f.image.to_u64()].clone() }
+}
+priv fn Hall.mesh_of(h: Hall, c: Cell, f: Face, top: bool) -> bloodshot.MeshId {
+    if f.image == NO_IMAGE {
+        if top { h.glyph_tops[f.glyph.to_u64()] } else { h.glyph_bottoms[f.glyph.to_u64()] }
+    } else if top { h.tops[c.slot] } else { h.bottoms[c.slot] }
+}
+
+/// The falling leaf speeds up like a thing with weight and stops dead on the one below.
+priv fn leaf_angle(u: f32) -> f32 {
+    let x = ui.clamp01(u)
+    std.f32.PI * (0.25 * x + 0.75 * x * x)
+}
+priv fn leaf_pose(c: Cell, angle: f32, lift: f32) -> bloodshot.Transform3D {
+    let m = bloodshot.Transform3D.at(v(c.x, c.y, 0.0)).pitch(angle)
+    bloodshot.Transform3D { origin: m.origin.add(m.z.mul(lift)), ..m }.scaled(c.w, c.h, 1.0)
+}
+
+priv fn Hall.flaps(h: Hall, mut s: bloodshot.Scene3D, t: f32, shutter: f32) {
+    for c in h.cells {
+        let i = c.first
+        while i + 1 < c.first + c.count && h.turns[i + 1].at <= t { i += 1 }
+        let now = h.turns[i]
+        let still = bloodshot.Transform3D.at(v(c.x, c.y, 0.0)).scaled(c.w, c.h, 1.0)
+        let u = (t - now.at) / FLIP_S
+        let close_u = (t + shutter - now.at) / FLIP_S
+        if i > c.first && u < 1.0 {
+            let was = h.turns[i - 1].face
+            let a = leaf_angle(u)
+            let b = leaf_angle(close_u)
+            s.instance(h.mesh_of(c, now.face, true), still, h.print_of(now.face))
+            s.instance(h.mesh_of(c, was, false), still, h.print_of(was))
+            s.moving_instance_trs(h.mesh_of(c, was, true), leaf_pose(c, a, 0.0016), leaf_pose(c, b, 0.0016), h.print_of(was))
+            s.moving_instance_trs(h.mesh_of(c, now.face, false), leaf_pose(c, a - std.f32.PI, 0.0016), leaf_pose(c, b - std.f32.PI, 0.0016), h.print_of(now.face))
+        } else {
+            s.instance(h.mesh_of(c, now.face, true), still, h.print_of(now.face))
+            s.instance(h.mesh_of(c, now.face, false), still, h.print_of(now.face))
+        }
+    }
+}
+
+// ---- the bee ----
+priv const BEE_S: f32 = 0.47
+priv const RAD: f32 = 0.017453293
+/// where in the day the page's picture is taken: 0 early, 1 late
+priv const NOON: f32 = 0.5
+
+@derive(Copy)
+priv struct BeePose { x: f32, z: f32, s: f32, yaw: f32, pitch: f32, pan: f32, tilt: f32, roll: f32, wing: f32 }
+
+/// It reads the board, then turns to you when a build stops. At each answer it nods.
+priv fn bee_at(b: Board, t: f32) -> BeePose {
+    let turn = glide(t, ASK - 0.1, ASK + 1.3)
+    let lead = glide(t, ASK - 0.4, ASK + 0.2) * (1.0 - glide(t, ASK + 0.5, ASK + 1.4))
+    let nod = 0.0
+    for q in [DAWN, DUSK] { nod += glide(t, q + 0.9, q + 1.15) * (1.0 - glide(t, q + 1.2, q + 1.5)) }
+    BeePose {
+        x: if b.tall { -0.86 } else { -3.62 }
+        z: if b.tall { 2.9 } else { 2.1 }
+        s: if b.tall { 0.37 } else { BEE_S }
+        yaw: mix(158.0, if b.tall { 46.0 } else { 57.0 }, turn) * RAD
+        pitch: mix(-12.0, -8.0, turn) * RAD
+        pan: (mix(12.0, -30.0, turn) - 24.0 * lead) * RAD
+        tilt: (mix(-6.0, 5.0, turn) + 9.0 * nod) * RAD
+        roll: -6.0 * turn * RAD
+        wing: mix(26.0, 36.0, turn) * RAD
+    }
+}
+priv fn bee_frames(p: BeePose) -> Vec<bloodshot.Transform3D> {
+    let floor = bloodshot.Transform3D.at(v(p.x, 0.0, p.z))
+    let stand = floor.yaw(0.5).scaled(p.s, p.s, p.s)
+    let ball = bloodshot.Transform3D.at(v(p.x, 1.46 * p.s, p.z)).yaw(p.yaw).pitch(p.pitch).scaled(p.s, p.s, p.s)
+    let body = ball.compose(bloodshot.Transform3D.at(v(0.0, 1.161085, 1.341542)))
+    let neck = bloodshot.Transform3D.at(v(0.0, -0.06, -1.02)).yaw(p.pan).pitch(p.tilt)
+    let head = body.compose(neck.rotated_about(neck.z, p.roll))
+    let out: Vec<bloodshot.Transform3D> = [stand, body, head]
+    for k in 0..9u64 {
+        let own = 0.118056 + 0.115556 * k.to_f32()
+        out.push(head.compose(bloodshot.Transform3D.at(v(0.0, 0.0 * own, 0.0))))
+    }
+    out.push(head.compose(bloodshot.Transform3D.at(v(-0.4, 1.165, 1.32))))
+    out.push(head.compose(bloodshot.Transform3D.at(v(0.4, 1.165, 1.32))))
+    let axis = v(0.0, -0.0750445, -0.9971802)
+    for k in 0..4u64 {
+        let side: f32 = if k % 2 == 0 { -1.0 } else { 1.0 }
+        out.push(body.compose(bloodshot.Transform3D.at(v(0.205 * side, 0.615695, -2.01463)).rotated_about(axis, p.wing * side)))
+    }
+    out
+}
+
+// ---- the cameras ----
+priv fn frame_camera(eye: bloodshot.V3, aim: bloodshot.V3, focus: bloodshot.V3, lens_mm: f32, stop: f32) -> bloodshot.Camera3D {
+    let forward = aim.sub(eye).unit()
+    // a 24 mm tall sensor; the pupil is opened by the scale of the set so the focus falls off like a close portrait
+    let c = bloodshot.Camera3D.photograph(eye, aim, focus.sub(eye).dot(forward), 0.024, lens_mm * 0.001, 0.0)
+    bloodshot.Camera3D { lens_radius: lens_mm * 0.001 / (2.0 * stop), blades: 7u32, ..c }
+}
+/// The page view, held. From WALK the camera walks to the question and stops in front of it.
+priv fn camera(b: Board, t: f32) -> bloodshot.Camera3D {
+    let u = if b.near { 1.0 } else { glide(t, WALK, END - 0.2) }
+    let s = stuck_tile(b)
+    let near = v(tile_x(b, s) + 0.8, tile_top(b, s) - 0.58, 0.0)
+    if b.tall {
+        return frame_camera(v(0.0, 1.9, 10.6).lerp(near.add(v(-0.32, -0.2, 4.7)), u), v(0.0, 2.62, 0.0).lerp(near, u), v(0.0, 3.2, 0.0).lerp(near, u), 28.0, 1.6)
+    }
+    frame_camera(v(-0.62, 1.50, 8.25).lerp(near.add(v(-0.55, -0.15, 2.7)), u), v(-0.55, 2.28, 0.0).lerp(near, u), v(-0.4, 2.8, 0.0).lerp(near, u), 27.7, 1.6)
+}
+
+priv fn Hall.expose(h: Hall, mut s: bloodshot.Scene3D, real_t: f32, shutter: f32) {
+    // with the sun moving, everything else stays at the moment the board asks
+    let t = if h.board.sun { 5.3f32 } else { real_t }
+    s.begin_shutter(camera(h.board, t), camera(h.board, t + shutter), bloodshot.Trace3D {
+        spp: 8u32, bounces: 3u32, denoise_passes: 2u32, coverage_filter: 0.5
+        environment: v(0.21, 0.25, 0.31), exposure: 1.42, firefly_limit: 8.0, filter_glossy: 0.6
+    })
+    h.flaps(mut s, t, shutter)
+    s.instance(h.case_mesh, bloodshot.Transform3D {}, h.case_finish.clone())
+    s.instance(h.back_mesh, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: v(0.012, 0.012, 0.014), roughness: 0.7 })
+    s.instance(h.plate_mesh, bloodshot.Transform3D {}, h.plate_finish.clone())
+    s.instance(h.floor_mesh, bloodshot.Transform3D {}, h.floor_finish.clone())
+    s.instance(h.wall_mesh, bloodshot.Transform3D {}, h.wall_finish.clone())
+    s.instance(h.side_mesh, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: v(0.60, 0.545, 0.465), roughness: 0.9 })
+    s.instance(h.skirt_mesh, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: v(0.30, 0.25, 0.20), roughness: 0.5 })
+    s.instance(h.joint_mesh, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: v(0.55, 0.38, 0.16), roughness: 0.3, metallic: 1.0 })
+    s.instance(h.far_mesh, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: v(0.50, 0.44, 0.36), roughness: 0.9 })
+    let open = bee_frames(bee_at(h.board, t))
+    let close = bee_frames(bee_at(h.board, t + shutter))
+    for part in h.bee {
+        let g = part.group.to_u64()
+        s.moving_instance_trs(part.mesh, open[g], close[g], h.finishes[part.finish].clone())
+    }
+    // late morning sun through the tall windows on the left
+    let day = if h.board.sun { real_t / END } else { NOON }
+    let low = (day - NOON).abs() / (1.0 - NOON)
+    let warm = v(12.5, 10.6, 8.0).lerp(v(11.5, 6.6, 3.0), low * low)
+    s.directional(h.panel, v(0.76, mix(-0.50, -0.27, low * low), 0.42 - 1.64 * day).unit(), 0.9, warm)
+    // sky in the far windows: fill, and something real for polished parts to see
+    for k in 0..4u64 {
+        s.softbox(h.panel, v(-6.0 + 4.0 * k.to_f32(), 5.2, 12.9), v(-2.1, 0.0, 0.0), v(0.0, 7.0, 0.0), v(1.15, 1.35, 1.65))
+    }
+}
+
+impl bloodshot.Painter for Hall {
+    fn draw(r: Hall, sample: bloodshot.Sample, mut stage: bloodshot.Stage, mut v: ui.View<bloodshot.PreviewMsg>) {
+        v.stack("hall", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut _v =>
+            r.expose(mut stage.scene3d, bloodshot.secs(sample.t_ns), stage.shutter_s)
+            stage.set_cinema_grade(bloodshot.gpu.CinemaGrade {
+                log_contrast: 1.06, bloom_threshold: 1.8, bloom_intensity: 0.05, star_intensity: 0.0, bloom_radius_px: 22.0, vignette: 0.12
+            })
+        }
+    }
+}
+
+// ---- building the set once ----
+priv fn slab(mut m: bloodshot.Mesh3D, x0: f32, x1: f32, y0: f32, y1: f32, z0: f32, z1: f32) {
+    m.push_beveled_aabb(v(x0, y0, z0), v(x1, y1, z1), 0.006, 2)
+}
+priv fn board_case(q: Board) -> bloodshot.Mesh3D {
+    let m = bloodshot.Mesh3D {}
+    let l = -0.5 * q.w
+    let r = 0.5 * q.w
+    let b = q.y
+    let t = q.y + q.h
+    slab(mut m, l - 0.16, r + 0.16, t + 0.02, t + 0.16, -0.22, 0.10)
+    slab(mut m, l - 0.16, r + 0.16, b - 0.30, b - 0.02, -0.22, 0.10)
+    slab(mut m, l - 0.16, l - 0.02, b - 0.30, t + 0.16, -0.22, 0.10)
+    slab(mut m, r + 0.02, r + 0.16, b - 0.30, t + 0.16, -0.22, 0.10)
+    for k in 0..(q.tiles / q.cols) {
+        let y = t - q.top_gap + 0.025 - 1.36 * k.to_f32()
+        slab(mut m, l, r, y, y + 0.10, -0.10, 0.028)
+    }
+    for k in 1..q.cols {
+        let x = l + 1.7 * k.to_f32()
+        slab(mut m, x - 0.085, x - 0.015, b, t - q.top_gap + 0.07, -0.10, 0.028)
+    }
+    // two posts carry it to the floor
+    slab(mut m, l + 0.5, l + 0.66, 0.0, b - 0.2, -0.20, -0.04)
+    slab(mut m, r - 0.66, r - 0.5, 0.0, b - 0.2, -0.20, -0.04)
+    m
+}
+priv fn quad(mut m: bloodshot.Mesh3D, a: bloodshot.V3, b: bloodshot.V3, c: bloodshot.V3, d: bloodshot.V3, u: f32, w: f32) {
+    let uv0 = bloodshot.UV3D { u: 0.0, v: 0.0 }
+    let uv1 = bloodshot.UV3D { u, v: w }
+    m.push_quad([a, b, c, d], uv0, uv1)
+}
+
+priv fn load_map(mut g: bloodshot.Geometry3D, path: str) -> bloodshot.Map3D needs { std.sys.Fs } fails { bloodshot.Error } {
+    let bytes = try { std.sys.Fs.read(path)? } catch {
+        std.sys.IoError { .. } => fail bloodshot.err(bloodshot.ErrorKind.Io, "front page: cannot read $path")
+    }
+    g.encoded_image(bytes.view_of())?.clamp()
+}
+
+priv fn finish_table() -> Vec<bloodshot.Material3D> {
+    [
+        bloodshot.Material3D { albedo: v(0.93, 0.36, 0.008), roughness: 0.42, clearcoat: 0.8, coat_roughness: 0.07 } // amber enamel
+        bloodshot.Material3D { albedo: v(0.76, 0.095, 0.006), roughness: 0.42, clearcoat: 0.7, coat_roughness: 0.07 } // orange enamel
+        bloodshot.Material3D { albedo: v(0.014, 0.015, 0.019), roughness: 0.6 } // primer
+        bloodshot.Material3D { albedo: v(0.58, 0.60, 0.63), roughness: 0.22, metallic: 1.0 } // bright steel, screws
+        bloodshot.Material3D { albedo: v(0.085, 0.093, 0.114), roughness: 0.33, metallic: 1.0 } // dark steel
+        bloodshot.Material3D { albedo: v(0.040, 0.044, 0.056), roughness: 0.28, metallic: 1.0 } // black steel
+        bloodshot.Material3D { albedo: v(0.69, 0.44, 0.10), roughness: 0.28, metallic: 1.0 } // brass
+        bloodshot.Material3D { albedo: v(0.69, 0.22, 0.08), roughness: 0.27, metallic: 1.0 } // copper
+        bloodshot.Material3D { albedo: v(0.0, 0.0, 0.0), emission: v(1.45, 1.27, 0.86) } // cream prompt
+        bloodshot.Material3D { albedo: v(0.0, 0.0, 0.0), emission: v(0.62, 1.40, 0.10) } // lime prompt
+        bloodshot.Material3D { albedo: v(0.007, 0.007, 0.009), roughness: 0.7 } // rubber, board
+        bloodshot.Material3D { albedo: v(0.5, 0.5, 0.5), roughness: 0.03, ior: 1.5, thin_thickness: 0.01, sigma_a: v(38.0, 38.0, 34.0), transparent_shadows: true } // visor
+        bloodshot.Material3D { albedo: v(0.5, 0.5, 0.5), roughness: 0.03, ior: 1.5, thin_thickness: 0.006, transparent_shadows: true } // clear pane, lens
+        bloodshot.Material3D { albedo: v(0.16, 0.62, 0.74), roughness: 0.16, diffuse_transmission: 0.55 } // ice inlay
+    ]
+}
+priv fn finish_of(name: str) -> u64 {
+    if name == "amber" { 0 } else if name == "orange" { 1 } else if name == "primer" { 2 }
+    else if name == "steel_bright" || name == "fastener" { 3 } else if name == "steel_dark" { 4 }
+    else if name == "steel_black" { 5 } else if name == "brass" { 6 } else if name == "copper" { 7 }
+    else if name == "cream" { 8 } else if name == "lime" { 9 } else if name == "visor_glass" { 11 }
+    else if name == "wing_pane" || name == "lens_glass" { 12 } else if name == "wing_ice" { 13 } else { 10 }
+}
+priv fn load_bee(mut g: bloodshot.Geometry3D, dir: str) -> Vec<BeePart> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let groups = ["stand", "body", "head", "blade0", "blade1", "blade2", "blade3", "blade4", "blade5", "blade6", "blade7", "blade8"
+        "antenna_l", "antenna_r", "wing_fore_l", "wing_fore_r", "wing_hind_l", "wing_hind_r"]
+    let mats = ["amber", "orange", "primer", "steel_bright", "fastener", "steel_dark", "steel_black", "brass", "copper", "cream", "lime"
+        "rubber", "board_dark", "screen", "visor_glass", "lens_glass", "wing_pane", "wing_ice"]
+    let parts: Vec<BeePart> = []
+    for i in 0..groups.len() { for m in mats {
+        let path = "$dir/bee/${groups[i]}__$m.glb"
+        if !(std.sys.Fs.exists(path) ?? false) { continue }
+        let bytes = try { std.sys.Fs.read(path)? } catch {
+            std.sys.IoError { .. } => fail bloodshot.err(bloodshot.ErrorKind.Io, "front page: cannot read $path")
+        }
+        for p in g.glb(bytes.view_of())? { parts.push(BeePart { group: i.to_u32(), mesh: p.mesh, finish: finish_of(m) }) }
+    } }
+    parts
+}
+
+/// builds.txt: eight lines, "NAME | WHAT IT IS DOING". Capitals, digits and ? ' - . / fit on the flaps; 20 to a line.
+priv fn read_builds(dir: str) -> Vec<Build> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let all = try { std.sys.Fs.read_text("$dir/builds.txt")? } catch {
+        _ => fail bloodshot.err(bloodshot.ErrorKind.Io, "front page: cannot read $dir/builds.txt")
+    }
+    let out: Vec<Build> = []
+    for row in all.lines() {
+        let part = row.split("|")
+        if part.len() == 2 { out.push(Build { name: part[0].trim().clone(), job: part[1].trim().clone() }) }
+    }
+    if out.len() != 8 { fail bloodshot.err(bloodshot.ErrorKind.Io, "front page: builds.txt needs eight lines, NAME | JOB") }
+    out
+}
+
+priv fn film(dir: str, tall: bool, near: bool, sun: bool) -> bloodshot.Scene<Hall> needs { std.sys.Fs } fails { bloodshot.Error } {
+    let board = board_of(tall, near, sun)
+    let g = bloodshot.Geometry3D {}
+    // pieces of pictures: 50 for a tile, 20 for a line, 33 for the header
+    let tops: Vec<bloodshot.MeshId> = []
+    let bottoms: Vec<bloodshot.MeshId> = []
+    let grids: [(u64, u64); 1] = [(PIC_COLS, PIC_ROWS)]
+    for gi in 0..1u64 {
+        let (cols, rows) = grids[gi]
+        for r in 0..rows { for c in 0..cols {
+            let u0 = c.to_f32() / cols.to_f32()
+            let u1 = (c + 1).to_f32() / cols.to_f32()
+            let v0 = 1.0 - (r + 1).to_f32() / rows.to_f32()
+            let v1 = 1.0 - r.to_f32() / rows.to_f32()
+            tops.push(g.add(half(true, u0, u1, v0, v1)))
+            bottoms.push(g.add(half(false, u0, u1, v0, v1)))
+        } }
+    }
+    let glyph_tops: Vec<bloodshot.MeshId> = []
+    let glyph_bottoms: Vec<bloodshot.MeshId> = []
+    for k in 0..48u64 {
+        let u0 = (k % 8).to_f32() / 8.0
+        let v1 = 1.0 - (k / 8).to_f32() / 6.0
+        glyph_tops.push(g.add(half(true, u0, u0 + 0.125, v1 - 1.0 / 6.0, v1)))
+        glyph_bottoms.push(g.add(half(false, u0, u0 + 0.125, v1 - 1.0 / 6.0, v1)))
+    }
+    let atlas = load_map(mut g, "$dir/atlas.png")?
+    let lacquer = bloodshot.Material3D { roughness: 0.46, base_ior: 1.45 }
+    let inks: Vec<bloodshot.Material3D> = [
+        bloodshot.Material3D { albedo: v(1.0, 1.0, 1.0), albedo_map: atlas, ..lacquer.clone() }
+        bloodshot.Material3D { albedo: v(1.0, 0.50, 0.05), albedo_map: atlas, ..lacquer.clone() }
+    ]
+    let prints: Vec<bloodshot.Material3D> = []
+    for k in 0..8u64 {
+        let map = load_map(mut g, "$dir/pic_$k.jpg")?
+        prints.push(bloodshot.Material3D { albedo: v(1.0, 1.0, 1.0), albedo_map: map, ..lacquer.clone() })
+    }
+    let answer = load_map(mut g, "$dir/answer.jpg")?
+    prints.push(bloodshot.Material3D { albedo: v(1.0, 0.98, 0.92), albedo_map: answer, ..lacquer.clone() })
+    prints.push(bloodshot.Material3D { albedo: v(1.0, 0.50, 0.30), albedo_map: answer, ..lacquer.clone() })
+    // flatten the plan
+    let p = plan(board, read_builds(dir)?)
+    let cells: Vec<Cell> = []
+    let turns: Vec<Turn> = []
+    for i in 0..p.places.len() {
+        let first = turns.len()
+        for q in p.plans[i] { turns.push(q) }
+        cells.push(Cell { first, count: turns.len() - first, ..p.places[i] })
+    }
+
+    let back = bloodshot.Mesh3D {}
+    slab(mut back, -0.5 * board.w - 0.05, 0.5 * board.w + 0.05, board.y - 0.05, board.y + board.h + 0.05, -0.12, -0.03)
+    let plate = bloodshot.Mesh3D {}
+    // the picture is 3.4 wide with the words in the middle; the tall board shows the middle 1.9 of it, clear of the bee
+    let p1 = 0.5 * board.w
+    let p0 = p1 - (if tall { 1.9 } else { 3.4 })
+    let inset: f32 = if tall { 0.75 / 3.4 } else { 0.0 }
+    plate.push_quad(
+        [v(p0, board.y - 0.225, 0.1025), v(p1, board.y - 0.225, 0.1025), v(p1, board.y - 0.085, 0.1025), v(p0, board.y - 0.085, 0.1025)],
+        bloodshot.UV3D { u: inset, v: 0.0 }, bloodshot.UV3D { u: 1.0 - inset, v: 1.0 })
+    let floor = bloodshot.Mesh3D {}
+    quad(mut floor, v(-12.0, 0.0, 14.0), v(12.0, 0.0, 14.0), v(12.0, 0.0, -1.2), v(-12.0, 0.0, -1.2), 24.0, 15.2)
+    let wall = bloodshot.Mesh3D {}
+    quad(mut wall, v(-12.0, 0.0, -0.9), v(12.0, 0.0, -0.9), v(12.0, 14.4, -0.9), v(-12.0, 14.4, -0.9), 1.0, 1.0)
+    let skirt = bloodshot.Mesh3D {}
+    slab(mut skirt, -12.0, 12.0, 0.0, 0.16, -0.95, -0.86)
+    // brass strips let into the terrazzo
+    let joints = bloodshot.Mesh3D {}
+    for k in 0..11u64 {
+        let x = -10.0 + 2.0 * k.to_f32()
+        quad(mut joints, v(x - 0.005, 0.0012, 14.0), v(x + 0.005, 0.0012, 14.0), v(x + 0.005, 0.0012, -0.9), v(x - 0.005, 0.0012, -0.9), 1.0, 1.0)
+    }
+    // the window wall on the left: piers, a sill and a head
+    let side = bloodshot.Mesh3D {}
+    slab(mut side, -8.4, -7.6, 0.0, 1.0, -1.0, 13.0)
+    slab(mut side, -8.4, -7.6, 13.4, 14.4, -1.0, 13.0)
+    for k in 0..8u64 {
+        let z = -1.0 + 1.9 * k.to_f32()
+        slab(mut side, -8.4, -7.6, 0.0, 14.4, z, z + 0.55)
+        slab(mut side, -8.05, -7.97, 0.0, 14.4, z + 1.19, z + 1.26)
+    }
+    for k in 0..6u64 { slab(mut side, -8.05, -7.97, 2.6 + 1.8 * k.to_f32(), 2.67 + 1.8 * k.to_f32(), -1.0, 13.0) }
+    let far = bloodshot.Mesh3D {}
+    quad(mut far, v(12.0, 0.0, 13.0), v(-12.0, 0.0, 13.0), v(-12.0, 14.4, 13.0), v(12.0, 14.4, 13.0), 1.0, 1.0)
+    quad(mut far, v(12.0, 0.0, -1.2), v(12.0, 0.0, 13.0), v(12.0, 14.4, 13.0), v(12.0, 14.4, -1.2), 1.0, 1.0)
+
+    let (floor_base, _) = bloodshot.materials.bake_material(mut g, materials.find("terrazzo_waxed") ?? materials.catalog()[0].clone(), 1024, 1024, 1.0, 7u32)?
+    let wall_map = load_map(mut g, "$dir/wall.jpg")?
+    let plate_map = load_map(mut g, "$dir/plate.png")?
+    let hall = Hall {
+        board, cells, turns, tops, bottoms, glyph_tops, glyph_bottoms, inks, prints
+        bee: load_bee(mut g, dir)?, finishes: finish_table()
+        case_mesh: g.add(board_case(board)), case_finish: bloodshot.Material3D { albedo: v(0.055, 0.058, 0.062), roughness: 0.38, metallic: 0.6 }
+        back_mesh: g.add(move back), plate_mesh: g.add(move plate)
+        plate_finish: bloodshot.Material3D { albedo: v(0.80, 0.55, 0.20), albedo_map: plate_map, roughness: 0.36, metallic: 0.75 }
+        panel: g.add(bloodshot.Mesh3D.panel())
+        floor_mesh: g.add(move floor), floor_finish: floor_base
+        wall_mesh: g.add(move wall), wall_finish: bloodshot.Material3D { albedo: v(1.0, 1.0, 1.0), albedo_map: wall_map, roughness: 0.9 }
+        skirt_mesh: g.add(move skirt), joint_mesh: g.add(move joints)
+        side_mesh: g.add(move side), far_mesh: g.add(move far)
+    }
+    let seq = bloodshot.Seq.new()
+    let _ = seq.beat("Arrive")
+    for q in [(ASK, "Ask"), (DAWN, "Dawn"), (DUSK, "Dusk"), (WALK, "Walk")] {
+        seq.seek(ns(q.0))
+        let _ = seq.beat(q.1)
+    }
+    seq.seek(ns(END))
+    bloodshot.Scene<Hall> {
+        title: "Swarm Cam front page", duration_ns: ns(END), rig: move hall, geometry: move g
+        spec: bloodshot.CanvasSpec.hd1080p60(), tl: seq.compile_timeline()?, audio: []
+        cuts: []
+    }
+}
+priv fn ns(s: f32) -> u64 { bloodshot.ms((s.to_f64() * 1000.0 + 0.5).to_u64()) }
+
+/// Run the front page with explicit film CLI arguments.
+pub fn run(args: Vec<str>) -> u8 needs {
+    std.sys.Fs, std.sys.Process, std.sys.Env, std.sys.Stdio, std.sys.Clock,
+    ui.WindowHost, bloodshot.Host, bloodshot.TextHost
+} {
+    let params = try { bloodshot.FilmParams.parse(args)? } catch { u => return cli.report(u) }
+    try {
+        params.apply_cli_overrides()?
+        match params.finish()? {
+            .Some(opts) => {
+                let dir = std.sys.Env.var("SWARM_ASSETS") ?? "assets"
+                bloodshot.run_scene_cli(film(dir, (std.sys.Env.var("SWARM_TALL") ?? "0") == "1", (std.sys.Env.var("SWARM_NEAR") ?? "0") == "1", (std.sys.Env.var("SWARM_SUN") ?? "0") == "1")?, opts)
+            }
+            .None => 0u8
+        }
+    } catch {
+        e => { std.sys.Stdio.eprintln("front page: ${e.detail}"); 1u8 }
+    }
+}
+
+pub fn main() -> u8 {
+    provide { bloodshot.FilmHost } {
+        run(std.os.args())
+    }
+}
