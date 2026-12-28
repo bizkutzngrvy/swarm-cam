@@ -53,8 +53,10 @@ class Strip {
     this.ok = false;
     this.ready = (async () => {
       const url = await whole(src);
+      if (this.src !== src) return; // the phone was turned meanwhile, and a newer clip is on its way
       await new Promise((done, fail) => { this.el.onloadeddata = done; this.el.onerror = fail; this.el.src = url; this.el.preload = 'auto'; this.el.load(); });
       try { await this.el.play(); } catch { /* some phones draw a clip only after it has played once */ }
+      if (this.src !== src) return;
       this.el.pause();
       this.ok = true;
       this.at = -1;
