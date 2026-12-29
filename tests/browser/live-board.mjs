@@ -339,6 +339,36 @@ try {
     if (!ok) wrong.push('stuck '+source);
     await ctx.close();
   }
+  // An old report says why: Swarm Cam stopped, or only its own file cannot be read.
+  {
+    Object.assign(down,{live:false,manifest:false,file:false});
+    answer = feed([told('theirs','Ash','Codex',{state:'working',question:null})],0,1);
+    report = told('mine','Oak','Other',{state:'working',question:null});
+    const ctx = await sources(), p = await ctx.newPage();
+    await p.goto(base+'index.html?live');
+    const row = (title,old='') => p.locator('#rows .row'+old,{hasText:title});
+    const note = () => p.evaluate(()=>document.querySelector('#detail .d-you').textContent);
+    const paused = 'Updates paused until Swarm Cam reconnects.';
+    const file = 'This report cannot be read right now. Showing its last good version.';
+    await row('theirs').waitFor();
+    await row('mine').waitFor();
+    down.file = true;
+    await row('mine','.old').waitFor({timeout:15000});
+    await row('mine').locator('.label').click();
+    for (const [state,set,title,want] of [
+      ['only its file fails',{},'mine',file],
+      ['then Swarm Cam stops, same report still open',{live:true},'mine',paused],
+      ['Swarm Cam stopped, a live report',{},'theirs',paused],
+    ]) {
+      Object.assign(down,set);
+      await row('theirs',down.live?'.old':':not(.old)').waitFor({timeout:15000});
+      await row(title).locator('.label').click();
+      const got = await note(), ok = got===want;
+      console.log((ok?'ok    ':'WRONG ')+state+': '+JSON.stringify(got));
+      if (!ok) wrong.push(state);
+    }
+    await ctx.close();
+  }
   assert.deepEqual(wrong,[],'each source is current only if it was read');
   assert.deepEqual(errors,[]);
   console.log('PASS looking, empty, partial, both, manual, stopped, recovery, tool error, strict fields, wall, threads, studio, 60 rows');

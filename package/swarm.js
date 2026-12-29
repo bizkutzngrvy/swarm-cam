@@ -294,7 +294,7 @@ function shot(t) {
 }
 function detail(t) {
   const box = $('detail'); if (!t) { if (drawn) { drawn = ''; box.replaceChildren(); } return; }
-  const k = kind(t), s = since(t, t.since), wait = t.old ? null : since(t, t.question?.since ?? t.since) ?? (age(t) === null ? null : Math.max(0, age(t))), working = helping(t).length, key = JSON.stringify([t, k, seenWord(t), s === null ? null : span(s), wait === null ? null : span(wait)]); if (key === drawn) return; const same = box.dataset.id === t.id, at = box.scrollTop; drawn = key; box.dataset.id = t.id;
+  const k = kind(t), s = since(t, t.since), wait = t.old ? null : since(t, t.question?.since ?? t.since) ?? (age(t) === null ? null : Math.max(0, age(t))), working = helping(t).length, key = JSON.stringify([t, k, feed?.stopped, seenWord(t), s === null ? null : span(s), wait === null ? null : span(wait)]); if (key === drawn) return; const same = box.dataset.id === t.id, at = box.scrollTop; drawn = key; box.dataset.id = t.id;
   const part = (title, ...kids) => el('section', '', null, el('h3', '', title), ...kids), out = [];
   const head = t.old ? 'Old report' : t.helpers === null ? 'Helpers unknown' : !working ? 'No helper at work' : unverified(t) ? many(working, 'helper') + ' in its last report' : many(working, 'helper') + (working === 1 ? ' is' : ' are') + ' working on this';
   const field = (label, value) => watching && !value ? null : el('span', '', null, el('small', '', label), el('b', '', value || 'Unreported'));
@@ -302,7 +302,7 @@ function detail(t) {
     field('Platform', t.tool), field('Model', t.model)));
   out.push(el('div', 'd-top', null, watching && !t.old && !t.helpers ? null : el('b', '', head), t.old ? null : el('small', '', age(t) === null || age(t) < -90 ? 'Report ' + seenWord(t) : 'Last report ' + seenWord(t))));
   if (k === 'asks' || k === 'stuck') out.push(el('div', 'd-you on' + (k === 'stuck' ? ' stuck' : ''), null, el('h3', '', t.old ? 'Last known' : 'For you'), el('p', '', todo(t)), t.question?.options.length ? el('div', 'd-opts', null, ...t.question.options.map(o => el('span', 'opt', o))) : null, wait === null ? null : el('small', '', (k === 'asks' ? 'Waiting ' : 'Stopped ') + span(wait) + (k === 'asks' ? '.' : ' ago.')), t.question && !t.old ? el('small', '', 'Reply in the original conversation.') : null));
-  else out.push(el('div', 'd-you', t.old ? 'Updates paused until Swarm Cam reconnects.' : k === 'unknown' ? 'Status unknown' : k === 'stall' ? 'No report for ' + span(age(t)) + '. Look if it still works' : 'Nothing for you to do right now'));
+  else out.push(el('div', 'd-you', t.old ? feed?.stopped ? 'Updates paused until Swarm Cam reconnects.' : 'This report cannot be read right now. Showing its last good version.' : k === 'unknown' ? 'Status unknown' : k === 'stall' ? 'No report for ' + span(age(t)) + '. Look if it still works' : 'Nothing for you to do right now'));
   if (!watching || t.doing) out.push(part(t.old ? 'Last known activity' : k === 'done' ? 'What it did last:' : 'The job right now:', el('p', '', t.doing || 'Not told'), s === null || t.old ? null : el('small', '', {works: 'Working for ', stall: 'Working for ', asks: 'Waiting for ', stuck: 'Stuck for ', done: 'Done for ', unknown: 'In this state for '}[k] + span(s) + '.')));
   if (t.next?.length) out.push(part('Next:', el('ol', '', null, ...t.next.map(x => el('li', '', null, el('span', '', x))))));
   if (t.said) out.push(part('What you asked for:', el('p', '', t.said)));
