@@ -47,6 +47,8 @@ Switch views anytime in [Layout studio](docs/studio.md) (Focus, Project wall, Co
 
 **Automatic:** Claude Code and Codex, plus project pictures, on Mac, Windows, and Linux.
 
+**Live updates:** Swarm Cam always catches up to the current state. A question answered within about a tenth of a second may not appear.
+
 **Other tools:** They can report by hand. Download the ZIP, start Swarm Cam from that folder, and follow [Add another tool](docs/start.md#add-another-tool).
 
 ## Private and local
