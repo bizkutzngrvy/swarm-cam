@@ -142,8 +142,8 @@ try {
   stopped=false; current.sources[0]={tool:'Claude Code',state:'error',found:0,note:'Cannot read projects.'};
   current.threads=[row];
   await status('Cannot read projects');await rows(2);
-  assert.equal(await page.locator('.row.old').count(),0);
   await page.getByText(manualTitle,{exact:true}).first().waitFor();
+  assert.equal(await page.locator('.row.old').count(),0);
   // A restart between polls still changes the frame address.
   run++;
   manualTitle='Garden after quick restart';
