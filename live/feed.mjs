@@ -110,7 +110,8 @@ export class Feed {
     };
     const timer = setInterval(round, this.round);
     timer.unref();
-    round();
+    // Linux watches known folders only, and the first reading is what finds them. So they are attached right after it.
+    round().then(() => { if (!ended) watch?.tend(); });
     return { watch, end: () => { ended = true; clearInterval(timer); clearTimeout(wait); free?.(); watch?.close(); } };
   }
 
