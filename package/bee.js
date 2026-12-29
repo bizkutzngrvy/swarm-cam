@@ -4,14 +4,16 @@ const logo = document.getElementById('logo'); if (!logo) return;
 const mark = logo.querySelector('img'), still = matchMedia('(prefers-reduced-motion:reduce)');
 const N = 110, TAU = Math.PI * 2, clamp = v => Math.max(0, Math.min(1, v)), ease = v => v * v * (3 - 2 * v), mix = (a, b, k) => a + (b - a) * k;
 let dice = 7; const R = () => (dice = dice * 16807 % 2147483647) / 2147483647;
+// Where bee0.webp is solid, 41 rows of 52 dots, lowest bit left. A page opened from disk may not read a picture's dots.
+const SHAPE = '0 0 178000 60 2000000e1000 3800000c7f20 3e00009cdc36 1c000019b840 2000137f984 17ffe38 6ff8f0 f88ff3a0 1f87fce80 fe3077ba00 7ffc0ff0800 3ffff9fc6000 3fffffff80000 7fffffffe0000 fffffffff8000 fffffffffc000 fffffffffe000 ffffffffff000 7fffffffff000 7fffffffff800 7fffffffff800 3fffffffffc00 3fffffffffc00 1fffffdfffc00 fffff87ff800 3fffc80ff800 7fc0801f800 8003800 8000800 8000000 8000000 38000000 7fe000000 3fff800000 ffe000000 3c0000000 0';
 let bees = null, sprites = [], back, front, box, e = 0, on = false, run = 0, last = 0, time = 0;
 const layer = (z, into = document.body) => { const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true'); c.style.cssText = `position:fixed;left:0;top:0;pointer-events:none;z-index:${z};display:none`; into.append(c); return c; };
 const picture = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 const make = async () => {
   await mark.decode();
   for (const turn of [0,1,2]) sprites.push(await picture('package/hall/bee'+turn+'.webp'));
-  const g = document.createElement('canvas'); g.width = 52; g.height = 41; const x = g.getContext('2d'); x.drawImage(sprites[0], 0, 0, 52, 41); const d = x.getImageData(0, 0, 52, 41).data, inside = [];
-  for (let k = 0; k < 52 * 41; k++) if (d[k * 4 + 3] > 200) inside.push([(k % 52) / 52 - .5, (k / 52 | 0) / 41 - .5]);
+  const inside = [];
+  SHAPE.split(' ').forEach((row, y) => { for (let x = 0, bits = BigInt('0x' + row); bits; x++, bits >>= 1n) if (bits & 1n) inside.push([x / 52 - .5, y / 41 - .5]); });
   bees = Array.from({length: N}, (_, i) => { const [hx, hy] = inside[Math.floor((i + R()) / N * inside.length)]; return {hx, hy, wait: R() * .22, way: TAU * (i / N + .09 * Math.sin(i * .9)) + R() * .3, fast: .92 + R() * .16, wide: .9 + R() * .22, tall: .72 + R() * .62, big: .62 + R() * .62, flap: R() * 3, bob: R() * TAU, px: 0, py: 0, dir: 1, lean: 0}; });
 };
 const fit = () => { const r = logo.getBoundingClientRect(), m = mark.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1), w = Math.min(innerWidth, r.right + 12), h = Math.max(1, r.bottom + 2); box = {cx: (r.left + r.right) / 2, cy: (r.top + r.bottom) / 2, rx: r.width / 2 - 3, h: r.height, bx: m.left + m.width / 2, by: m.top + m.height / 2, bw: m.width, bh: m.height, d, w, H: h}; for (const c of [back, front]) { c.width = w * d; c.height = h * d; c.style.width = w + 'px'; c.style.height = h + 'px'; c.style.left = c.style.top = '0'; const o = c.getBoundingClientRect(); c.style.left = -o.left + 'px'; c.style.top = -o.top + 'px'; } };

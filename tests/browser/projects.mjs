@@ -23,6 +23,11 @@ try {
   const p = await ctx.newPage();
   const fits = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   const count = n => p.waitForFunction(n => document.querySelectorAll('#list button').length === n,n);
+  // The bee must also fly when the page is opened from disk, where a picture's dots cannot be read.
+  await p.setViewportSize({width:1440,height:900});
+  await p.goto(file(root,'index.html'));
+  await p.locator('#logo').hover();
+  await p.waitForFunction(() => window.BEE?.flying && window.BEE.how > 0);
   for (const width of [1440, 1024, 390, 320]) {
     await p.setViewportSize({width,height:880});
     await p.goto(file(root,'overview.html'));
