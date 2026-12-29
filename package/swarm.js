@@ -24,8 +24,8 @@ const toolName = v => {
 };
 const modelName = v => txt(v, 80);
 const many = (n, one, more) => n + ' ' + (n === 1 ? one : more || one + 's');
-const span = s => s < 90 ? '1 min' : s < 3600 ? Math.round(s / 60) + ' min' : s < 172800 ? Math.round(s / 3600) + ' h' : Math.round(s / 86400) + ' days';
-const ago = s => s < 90 ? 'just now' : span(s) + ' ago';
+const span = s => CCPreviews.span(s / 60);
+const ago = s => s < 60 ? 'just now' : span(s) + ' ago';
 
 /* ---- one feed, checked again here so the page never leans on its caller ---- */
 const isClip = src => /\.(mp4|webm)$/i.test(src);
@@ -238,10 +238,10 @@ function settle(box, want) {      // moves only what stands in the wrong place, 
 }
 const rests = new Map();
 function restRow(t) {
-  let r = rests.get(t.id); if (!r) { r = {el: el('button', 'rest-row'), p: el('span', 'p', null, paper()), dir: el('span', 'dir'), mark: el('span', 'mark'), label: el('span', 'label'), model: el('span', 'clip'), said: el('span', 'clip'), using: el('span', 'using')}; r.spot = el('span', 'spot', null, r.mark, r.dir); r.el.append(el('span', 'thread', null, r.spot, r.p, r.label), el('span', 'lead', null, r.model), el('span', 'said', null, r.said), el('span', 'status', null, el('span', '', 'Done'), r.using)); r.el.onclick = () => pin(t.id); look(r.el, t.id); rests.set(t.id, r); }
+  let r = rests.get(t.id); if (!r) { r = {el: el('button', 'rest-row'), p: el('span', 'p', null, paper()), dir: el('span', 'dir'), mark: el('span', 'mark'), label: el('span', 'label'), model: el('span', 'clip'), said: el('span', 'clip'), using: el('span', 'using')}; r.spot = el('span', 'spot', null, r.mark, r.dir); r.el.append(el('span', 'thread', null, r.spot, r.p, r.label), el('span', 'lead', null, r.model), el('span', 'said', null, r.said), el('span', 'status', null, el('span', '', 'Done'), r.when = el('small', 'when'), r.using)); r.el.onclick = () => pin(t.id); look(r.el, t.id); rests.set(t.id, r); }
   if (r.tool !== t.tool) { r.tool = t.tool; r.spot.firstChild.replaceWith(mark(t.tool)); }
   const pic = still1(t), src = pic?.src ?? null; if (r.pic !== src) { r.pic = src; r.p = thumb(r.el.querySelector('.p') || r.p, pic, 'p'); }
-  put(r.dir, t.project || 'No project'); put(r.label, t.name); put(r.model, t.model || (watching ? '' : '?')); put(r.said, 'Last report ' + seenWord(t) + (t.doing ? '. ' + t.doing : '')); hint(r.el, [t.name, t.project].filter(Boolean).join(' / ')); r.el.classList.toggle('active', t.id === shown); return r.el;
+  put(r.dir, t.project || 'No project'); put(r.label, t.name); put(r.model, t.model || (watching ? '' : '?')); put(r.when, seenWord(t)); put(r.said, 'Finished ' + seenWord(t) + (t.doing ? '. ' + t.doing : '')); hint(r.el, [t.name, t.project].filter(Boolean).join(' / ')); r.el.classList.toggle('active', t.id === shown); return r.el;
 }
 
 /* ---- the fit: the rows share the height of the board. When there are too many it scrolls ---- */
@@ -288,14 +288,14 @@ function shot(t) {
 }
 function detail(t) {
   const box = $('detail'); if (!t) { if (drawn) { drawn = ''; box.replaceChildren(); } return; }
-  const k = kind(t), s = since(t, t.since), working = helping(t).length, key = JSON.stringify([t, k, seenWord(t), s === null ? null : span(s)]); if (key === drawn) return; const same = box.dataset.id === t.id, at = box.scrollTop; drawn = key; box.dataset.id = t.id;
+  const k = kind(t), s = since(t, t.since), wait = t.old ? null : since(t, t.question?.since ?? t.since) ?? (age(t) === null ? null : Math.max(0, age(t))), working = helping(t).length, key = JSON.stringify([t, k, seenWord(t), s === null ? null : span(s), wait === null ? null : span(wait)]); if (key === drawn) return; const same = box.dataset.id === t.id, at = box.scrollTop; drawn = key; box.dataset.id = t.id;
   const part = (title, ...kids) => el('section', '', null, el('h3', '', title), ...kids), out = [];
   const head = t.old ? 'Old report' : t.helpers === null ? 'Helpers unknown' : !working ? 'No helper at work' : unverified(t) ? many(working, 'helper') + ' in its last report' : many(working, 'helper') + (working === 1 ? ' is' : ' are') + ' working on this';
   const field = (label, value) => watching && !value ? null : el('span', '', null, el('small', '', label), el('b', '', value || 'Unreported'));
   out.push(el('div', 'identity', null, field('Project', t.project), field('Feature', t.feature),
     field('Platform', t.tool), field('Model', t.model)));
   out.push(el('div', 'd-top', null, watching && !t.old && !t.helpers ? null : el('b', '', head), t.old ? null : el('small', '', age(t) === null || age(t) < -90 ? 'Report ' + seenWord(t) : 'Last report ' + seenWord(t))));
-  if (k === 'asks' || k === 'stuck') out.push(el('div', 'd-you on' + (k === 'stuck' ? ' stuck' : ''), null, el('h3', '', 'For you'), el('p', '', todo(t)), t.question?.options.length ? el('div', 'd-opts', null, ...t.question.options.map(o => el('span', 'opt', o))) : null, t.question ? el('small', '', 'Reply in the original conversation.') : null));
+  if (k === 'asks' || k === 'stuck') out.push(el('div', 'd-you on' + (k === 'stuck' ? ' stuck' : ''), null, el('h3', '', 'For you'), el('p', '', todo(t)), t.question?.options.length ? el('div', 'd-opts', null, ...t.question.options.map(o => el('span', 'opt', o))) : null, wait === null ? null : el('small', '', (k === 'asks' ? 'Waiting ' : 'Stopped ') + span(wait) + (k === 'asks' ? '.' : ' ago.')), t.question ? el('small', '', 'Reply in the original conversation.') : null));
   else out.push(el('div', 'd-you', t.old ? 'Updates paused until Swarm Cam reconnects.' : k === 'unknown' ? 'Status unknown' : k === 'stall' ? 'No report for ' + span(age(t)) + '. Look if it still works' : 'Nothing for you to do right now'));
   if (!watching || t.doing) out.push(part(t.old ? 'Last known activity' : k === 'done' ? 'What it did last:' : 'The job right now:', el('p', '', t.doing || 'Not told'), s === null ? null : el('small', '', {works: 'Working for ', stall: 'Working for ', asks: 'Waiting for ', stuck: 'Stuck for ', done: 'Done for ', unknown: 'In this state for '}[k] + span(s) + '.')));
   if (t.next?.length) out.push(part('Next:', el('ol', '', null, ...t.next.map(x => el('li', '', null, el('span', '', x))))));

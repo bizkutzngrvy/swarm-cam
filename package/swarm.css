@@ -330,3 +330,8 @@ body.no-sessions #brand{min-height:48px}
 .manual-empty #none{margin:clamp(28px,15vh,160px) auto;padding:clamp(22px,3vw,48px);max-width:34em;background:var(--pane);box-shadow:var(--in),var(--d3);text-align:left;font-size:clamp(17px,1.35vw,28px);line-height:1.5}
 .manual-empty #none::before{content:"";display:block;width:78px;aspect-ratio:520/410;background:url(bee.svg) center/contain no-repeat;margin-bottom:16px}
 #try-example{display:inline-flex;align-items:center;min-height:44px;margin-top:12px;padding:9px 20px;text-decoration:none}
+/* The count of stuck threads wraps inside its tile. Compact rows still tell how long someone has waited. */
+.watching .sys strong{white-space:normal;min-width:0}
+.rest-row .when{display:none}
+@media(max-width:640px){.rest-row .when{display:inline;font-size:14px;color:var(--soft);white-space:nowrap}}
+@media(min-width:1001px){:is(.mid,.low) .row:is(.st-asks,.st-stuck):not(.old) .word{flex-direction:row;align-items:baseline;flex-wrap:wrap;column-gap:.4em}:is(.mid,.low) .row:is(.st-asks,.st-stuck):not(.old) .word small{display:inline;white-space:nowrap}}

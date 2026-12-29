@@ -64,17 +64,17 @@ window.CCPreviews = (() => {
     const stuck=!t.question && t.state==='stuck';
     return t.old ? stuck ? 'Was stuck' : name+' asked you' : stuck ? 'Stuck' : name+' needs you';
   }
+  /** A length of time in words, the same on every page. */
+  function span(minutes) {
+    return minutes<1 ? 'under 1 min' : minutes<120 ? Math.floor(minutes)+' min' : minutes<2880 ? Math.floor(minutes/60)+' h' : Math.floor(minutes/1440)+' days';
+  }
   function elapsed(value,kind='other') {
     const minutes=Math.floor((Date.now()-Date.parse(value))/60000);
     if (!Number.isFinite(minutes)) return 'Time unknown';
     if (minutes<0) return 'Check timestamp';
-    if (minutes<1) return kind==='old' ? 'Last seen just now' : 'Just updated';
-    const time=minutes<120 ? minutes+' min' : Math.floor(minutes/60)+' h';
-    if (kind==='old') return 'Last seen '+time+' ago';
-    if (kind==='asks') return 'Waiting '+time;
-    if (kind==='stuck') return 'Stopped '+time+' ago';
-    if (kind==='done') return 'Finished '+time+' ago';
-    return (minutes>=STALE?'Stale / ':'Updated ')+time+' ago';
+    if (kind==='asks') return 'Waiting '+span(minutes);
+    const ago=minutes<1 ? 'just now' : span(minutes)+' ago';
+    return ({old:'Last seen ',stuck:'Stopped ',done:'Finished '}[kind] || (minutes>=STALE?'Stale / ':'Updated '))+ago;
   }
   function ageLabel(t) {
     const label=document.createElement('span');
@@ -84,11 +84,43 @@ window.CCPreviews = (() => {
     label.textContent=elapsed(label.dataset.reportTime,label.dataset.reportKind);
     return label;
   }
+  // Puts newly built parts in a box. A part that says the same as before stays the same element, so a clip
+  // plays on and a picture does not blink. A part with data-part is compared piece by piece.
+  const signs=new WeakMap();
+  const sign=e=>e.outerHTML.replace(/(data-report-time=[^>]*>)[^<]*/g,'$1');
+  const shell=e=>e.cloneNode(false).outerHTML;
+  function note(part) {
+    signs.set(part,sign(part));
+    if (part.dataset.part) for (const e of part.children) note(e);
+  }
+  function put(box,parts) {
+    const left=[...box.children];
+    const take=test=>{const i=left.findIndex(test);return i<0 ? null : left.splice(i,1)[0];};
+    const next=parts.map(part=>{
+      const mark=sign(part), same=take(e=>signs.get(e)===mark);
+      if (same) return same;
+      const open=part.dataset.part && take(e=>e.dataset.part===part.dataset.part && shell(e)===shell(part));
+      if (!open) {note(part);return part;}
+      put(open,[...part.children]);signs.set(open,mark);
+      return open;
+    });
+    for (const e of left) e.remove();
+    next.forEach((e,i)=>{if (box.children[i]!==e) box.insertBefore(e,box.children[i]||null);});
+  }
+  /** The same, and what had the keyboard keeps it, even when it had to be built again. */
+  function swap(box,parts) {
+    const held=document.activeElement, inside=held!==box && box.contains(held);
+    const who=e=>[e.className,e.dataset.key,e.getAttribute('href')].join('|');
+    const alike=()=>[...box.querySelectorAll(held.tagName)].filter(e=>who(e)===name);
+    const name=inside && who(held), nth=inside ? alike().indexOf(held) : -1;
+    put(box,parts);
+    if (inside && document.activeElement!==held) (held.isConnected ? held : alike()[nth])?.focus({preventScroll:true});
+  }
   setInterval(()=>{
     for (const label of document.querySelectorAll('[data-report-time]')) {
       const value=elapsed(label.dataset.reportTime,label.dataset.reportKind);
       if (label.textContent!==value) label.textContent=value;
     }
   },15000);
-  return {media,latest,ageLabel,elapsed,kind,from,need,load,loadWithRetry,livePath};
+  return {media,latest,ageLabel,elapsed,span,swap,kind,from,need,load,loadWithRetry,livePath};
 })();

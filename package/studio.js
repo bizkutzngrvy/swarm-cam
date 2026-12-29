@@ -159,6 +159,7 @@ function syncMotion() {
 }
 el('motion').onclick=()=>{playing=!playing;syncMotion();};
 reduced.onchange=()=>{playing=!reduced.matches;syncMotion();};
+let parts=[];      // what the next drawing of the scene is made of
 function frame(item,compact=false) {
   const box=node('span','frame');
   const fallback=node('span','missing','No preview');
@@ -195,8 +196,8 @@ function askLink(t) {
   return link;
 }
 function tile(list,item,hero=false) {
-  const t=item?.owner||list[0], box=node('article',hero?'hero':'tile');
-  const link=node('a','visual');link.href=url(t);
+  const t=item?.owner||list[0], box=node('article',hero?'hero':'tile');box.dataset.part=t.project;
+  const link=node('a','visual');link.href=url(t);link.dataset.part='visual';
   link.append(frame(item),labels(t),credit(t));
   box.append(link);
   for (const ask of list.filter(pending)) {
@@ -214,8 +215,8 @@ function tile(list,item,hero=false) {
 }
 function focusScene() {
   const list=projects.get(active);
-  scene.append(tile(list,preview(list),true));
-  const picker=node('div','picker');picker.setAttribute('aria-label','Switch project');
+  parts.push(tile(list,preview(list),true));
+  const picker=node('div','picker');picker.dataset.part='picker';picker.setAttribute('aria-label','Switch project');
   for (const [name,group] of projects) {
     const b=node('button','pick');
     const media=CCPreviews.media(group);
@@ -227,11 +228,11 @@ function focusScene() {
     if (group.some(pending)) b.append(node('span','dot','\u25cf'));
     picker.append(b);
   }
-  scene.append(picker);
+  parts.push(picker);
 }
 function compareScene() {
   const files=[...new Map(CCPreviews.media(rows).map(m=>[m.src,m])).values()];
-  if (files.length<2) {scene.append(node('p','empty','Add at least two previews to compare.'));return;}
+  if (files.length<2) {parts.push(node('p','empty','Add at least two previews to compare.'));return;}
   const key=m=>JSON.stringify([m.owner.id,m.src,m.id]);
   const primary=preview(projects.get(active));
   const left=files.find(f=>key(f)===pair[0]) || files.find(f=>f.src===primary?.src) || files[0];
@@ -240,7 +241,7 @@ function compareScene() {
   pair=[key(left),key(right)];
   [left,right].forEach((item,index)=>{
     const group=node('div','take');
-    const select=node('select');select.setAttribute('aria-label',index?'Right preview':'Left preview');
+    const select=node('select');select.dataset.value=pair[index];select.setAttribute('aria-label',index?'Right preview':'Left preview');
     for(const file of files) {
       const choice=new Option(file.owner.project+' / '+(file.label || nameOf(file.owner)),key(file));
       choice.selected=choice.value===pair[index];
@@ -248,30 +249,30 @@ function compareScene() {
       select.add(choice);
     }
     select.onchange=()=>{pair[index]=select.value;draw();scene.querySelectorAll('select')[index].focus({preventScroll:true});};
-    group.append(select,tile([item.owner],item));scene.append(group);
+    group.append(select,tile([item.owner],item));parts.push(group);
   });
 }
 function queueScene() {
   const waiting=rows.filter(pending);
-  if (!waiting.length) {scene.append(node('p','empty','No open questions or blocked threads.'));return;}
+  if (!waiting.length) {parts.push(node('p','empty','No open questions or blocked threads.'));return;}
   for(const t of waiting) {
     const group=projects.get(t.project), item=preview([t])||preview(group);
-    const card=node('article','request');
-    const view=node('a','visual');view.href=url(item?.owner||t);
+    const card=node('article','request');card.dataset.part=t.id;
+    const view=node('a','visual');view.href=url(item?.owner||t);view.dataset.part='visual';
     view.append(frame(item),node('span','credits','Preview   /   '+(item?nameOf(item.owner)+' \xb7 '+(item.owner.model||unknown):'Not available')));
     const info=node('div','answer');
     info.append(labels(t),askLink(t),credit(t));
-    card.append(view,info);scene.append(card);
+    card.append(view,info);parts.push(card);
   }
 }
 function lanesScene() {
   const byTool=el('group').value==='tool';
   const groups=groupBy(rows,byTool?'tool':'model');
   for (const [name,items] of groups) {
-    const lane=node('section','lane');
+    const lane=node('section','lane');lane.dataset.part=name;
     const title=node('h3','',name);title.append(node('span','',String(items.length)));lane.append(title);
     for (const t of items.sort((a,b)=>Number(pending(b))-Number(pending(a)))) {
-      const link=node('a','job');link.href=url(t);
+      const link=node('a','job');link.href=url(t);link.dataset.part='job';
       const image=preview([t]);
       if (image) link.append(frame(image));
       link.append(node('strong','',t.project),...(watching && !t.feature ? [] : [node('span','features','Feature  '+(t.feature||unknown))]),node('span','features','Thread  '+nameOf(t)),
@@ -280,7 +281,7 @@ function lanesScene() {
       if (pending(t)) link.append(node('span','flag',t.old?CCPreviews.need(t,'It'):t.state==='stuck'?'Stuck':'Needs you'));
       lane.append(link);
     }
-    scene.append(lane);
+    parts.push(lane);
   }
 }
 function groupBy(list,key) {
@@ -308,37 +309,32 @@ function draw() {
   const count=(n,label)=>n+' '+label+(n===1?'':'s');
   el('count').textContent=count(projects.size,'project')+'   /   '+count(rows.length,'thread')+'   /   '+count(waiting,'thread')+(waiting && rows.filter(pending).every(t=>t.old) ? ' waited' : ' waiting');
   if (!projects.has(active)) active=projects.keys().next().value;
-  const focused=document.activeElement;
-  const selectIndex=[...scene.querySelectorAll('select')].indexOf(focused);
-  const last=focused?.dataset.key;
   const prev=scene.querySelector('.picker');
   const offset=prev?[prev.scrollTop,prev.scrollLeft]:[0,0];
-  const time=new Map([...scene.querySelectorAll('video')].map(v=>[v.src,v.currentTime]));
+  const before=new Set(scene.querySelectorAll('video'));
+  const time=new Map([...before].map(v=>[v.src,v.currentTime]));
   const same=scene.dataset.view===config.view;
   const scroll=same?[scene.scrollLeft,scene.scrollTop]:[0,0];
-  scene.replaceChildren();scene.dataset.view=config.view;
-  if (!rows.length && watching) return;
+  parts=[];scene.dataset.view=config.view;
+  if (!rows.length && watching) {scene.replaceChildren();return;}
   if (!rows.length) {
     const empty=node('div','empty');
     const link=node('a','',sample?'Back to examples':'Set up with AI \u2197');link.href=sample?'../index.html':'../index.html?mine#setup';
     empty.append(node('h2','',sample?'Example unavailable':'No projects yet'),
       node('p','','Have your AI report a project to this folder.'),link);
-    scene.append(empty);
+    parts.push(empty);
   } else if(config.view==='focus') focusScene();
-  else if(config.view==='wall') for(const group of projects.values()) scene.append(tile(group,preview(group)));
+  else if(config.view==='wall') for(const group of projects.values()) parts.push(tile(group,preview(group)));
   else if(config.view==='compare') compareScene();
   else if(config.view==='queue') queueScene();
   else lanesScene();
-  for(const v of scene.querySelectorAll('video')) if(time.has(v.src)) v.currentTime=time.get(v.src);
+  CCPreviews.swap(scene,parts);
+  for(const v of scene.querySelectorAll('video')) if(!before.has(v) && time.has(v.src)) v.currentTime=time.get(v.src);
   const picker=scene.querySelector('.picker');
-  if(picker) {
-    picker.scrollTo(offset[1],offset[0]);
-    if(last) [...picker.children].find(b=>b.dataset.key===last)?.focus({preventScroll:true});
-  }
-  if(selectIndex>=0) scene.querySelectorAll('select')[selectIndex]?.focus({preventScroll:true});
+  if(picker) picker.scrollTo(offset[1],offset[0]);
   scene.scrollTo(...scroll);
   syncMotion();
-  revealSelection();
+  if(!same) revealSelection();
 }
 function revealSelection(){
   const rail=el("rail"), b=rail.querySelector("[aria-pressed=true]");

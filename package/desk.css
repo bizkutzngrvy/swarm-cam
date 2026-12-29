@@ -60,7 +60,7 @@ footer { border-top:1px solid var(--line); padding:20px 0 34px }
 dialog { color:var(--ink); background:#101a29; padding:clamp(16px,3vw,32px); width:min(650px,94vw); max-height:90dvh; border:1px solid #56677a }
 dialog>.line:first-child,dialog>.action { position:sticky; background:#101a29; z-index:1 }
 dialog>.line:first-child { top:calc(-1*clamp(16px,3vw,32px)); padding-block:10px }
-dialog>.action { bottom:calc(-1*clamp(16px,3vw,32px)); padding-bottom:16px; margin-bottom:-16px }
+dialog>.action { box-shadow:0 -14px 14px #101a29; bottom:calc(-1*clamp(16px,3vw,32px)); padding-bottom:16px; margin-bottom:-16px }
 dialog::backdrop { background:#02060dd9 }
 dialog>p { margin:10px 0 16px }
 #proof>* { width:100%; max-height:37vh; object-fit:contain; background:black }
@@ -100,5 +100,8 @@ body header{min-height:66px}
 #open,button.main{background:var(--honey);box-shadow:var(--rim)}
 @media(max-width:580px){header h1{font-size:18px;padding-left:10px}.bar button{flex-grow:1}.desk .row{flex-wrap:wrap}#threads{flex-basis:100%}}
 /* Clear now stays in reach however far the desk is scrolled. */
+/* What the keyboard reaches stops below that bar and inside the review, never under them. */
+html{scroll-padding-top:200px}
+dialog{scroll-padding-block:80px 90px}
 .bar{background:#101a29}
 @media(max-width:850px){.bar{padding-block:10px;gap:8px}.bar p{margin-top:2px}.bar h2{font-size:17px}#open{flex-basis:auto}}

@@ -197,6 +197,36 @@ try {
     const labels = await extra.locator('.row .label,#p-name').evaluateAll(list=>list.map(e=>[e.textContent,e.scrollWidth<=e.clientWidth+1 && e.scrollHeight<=e.clientHeight+1]));
     assert.deepEqual(labels,[['Session in Birdhouse, 2:14 PM',true],['Session in Birdhouse, 2:14 PM',true]],'title fits at '+width);
   }
+  // Three counts stay inside their tile on a phone, and a wait reads the same on every page.
+  const [fresh,old] = [0,90].map(min=>new Date(Date.now()-min*60000).toISOString());
+  const crowd = doing => ['Codex','Claude Code'].flatMap(tool=>['working','working','working','asks','asks','asks','stuck','stuck'].map((state,i)=>
+    ({...row,id:tool+i,tool,project:'P'+i%3,title:tool+' '+i,state,doing:i||tool!=='Codex'?'Same as before':doing,seen_at:state==='working'?fresh:old,
+      question:state==='asks'?{text:'Which one?'}:null,makes:[]})));
+  current=feed(crowd('First'),8,8);
+  await extra.goto(local+'index.html?live');
+  await extra.waitForFunction(()=>document.querySelectorAll('#rows .row').length===16);
+  assert.deepEqual(await extra.locator('.system').evaluateAll(l=>l.map(e=>[e.querySelector('strong').textContent,
+    e.querySelector('strong').getBoundingClientRect().right<=e.getBoundingClientRect().right])),Array(2).fill(['3 working / 3 waiting / 2 stuck',true]));
+  assert.ok(await extra.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert.match(await extra.locator('.row.st-asks .word').first().innerText(),/90 min ago/);
+  // An update builds only what changed again. The keyboard and the pages' own lists stay where they were.
+  await extra.setViewportSize({width:1440,height:900});
+  for (const [path,box,view] of [['projects','#tasks'],['projects','#list'],['studio','#scene','focus'],['studio','#scene','wall'],['studio','#scene','queue'],['studio','#scene','lanes']]) {
+    current=feed(crowd('First'),8,8);
+    await extra.goto(local+'package/'+path+'.html?live');
+    await extra.waitForSelector(box+' :is(a,button)');
+    if (view) await extra.click('#rail [data-view='+view+']');
+    const before = await extra.evaluate(box=>{
+      const all=[...document.querySelectorAll(box+' :is(a,button)')];window.held=all.at(-1);held.focus();
+      return held.textContent;
+    },box);
+    current=feed(crowd('Second'),8,8);
+    const asked = calls;
+    while (calls<asked+2) await extra.waitForTimeout(100);
+    await extra.waitForTimeout(300);
+    assert.ok(await extra.evaluate(()=>held.isConnected&&held===document.activeElement),path+' '+(view||box)+' keeps '+before);
+  }
+  current=feed([row],0,1);
   await extra.goto(local+'package/desk.html?live');
   await extra.getByText(/found sessions stay private/i).waitFor();
   await extra.clock.install();
