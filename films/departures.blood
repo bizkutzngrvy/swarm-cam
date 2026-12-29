@@ -54,8 +54,6 @@ pub struct Hall {
     priv case_mesh: bloodshot.MeshId
     priv case_finish: bloodshot.Material3D
     priv back_mesh: bloodshot.MeshId
-    priv plate_mesh: bloodshot.MeshId
-    priv plate_finish: bloodshot.Material3D
     priv panel: bloodshot.MeshId
     priv floor_mesh: bloodshot.MeshId
     priv floor_finish: bloodshot.Material3D
@@ -389,7 +387,6 @@ priv fn Hall.expose(h: Hall, mut s: bloodshot.Scene3D, t: f32, shutter: f32) {
     h.flaps(mut s, t, shutter)
     s.instance(h.case_mesh, bloodshot.Transform3D {}, h.case_finish.clone())
     s.instance(h.back_mesh, bloodshot.Transform3D {}, bloodshot.Material3D { albedo: v(0.012, 0.012, 0.014), roughness: 0.7 })
-    s.instance(h.plate_mesh, bloodshot.Transform3D {}, h.plate_finish.clone())
     s.instance(h.floor_mesh, bloodshot.Transform3D {}, h.floor_finish.clone())
     s.instance(h.wall_mesh, bloodshot.Transform3D {}, h.wall_finish.clone())
     s.instance(h.side_mesh, bloodshot.Transform3D {}, h.wall_finish.clone())
@@ -684,8 +681,6 @@ priv fn film(dir: str) -> bloodshot.Scene<Hall> needs { std.sys.Fs } fails { blo
     let jam = cells[tile_first(STUCK) + 2 * PIC_COLS + 5].first
     let back = bloodshot.Mesh3D {}
     slab(mut back, -0.5 * BOARD_W - 0.05, 0.5 * BOARD_W + 0.05, BOARD_Y - 0.05, BOARD_Y + BOARD_H + 0.05, -0.12, -0.03)
-    let plate = bloodshot.Mesh3D {}
-    quad(mut plate, v(-0.05, BOARD_Y - 0.225, 0.1025), v(3.35, BOARD_Y - 0.225, 0.1025), v(3.35, BOARD_Y - 0.085, 0.1025), v(-0.05, BOARD_Y - 0.085, 0.1025), 1.0, 1.0)
     let floor = bloodshot.Mesh3D {}
     quad(mut floor, v(-12.0, 0.0, 14.0), v(12.0, 0.0, 14.0), v(12.0, 0.0, -1.2), v(-12.0, 0.0, -1.2), 24.0, 15.2)
     let wall = bloodshot.Mesh3D {}
@@ -706,13 +701,11 @@ priv fn film(dir: str) -> bloodshot.Scene<Hall> needs { std.sys.Fs } fails { blo
 
     let (floor_base, _) = bloodshot.materials.bake_material(mut g, materials.find("terrazzo_waxed") ?? materials.catalog()[0].clone(), 1024, 1024, 1.0, 7u32)?
     let (wall_base, _) = bloodshot.materials.bake_material(mut g, materials.find("plaster_lime") ?? materials.catalog()[0].clone(), 1024, 1024, 1.0, 9u32)?
-    let plate_map = load_map(mut g, "$dir/plate.png")?
     let hall = Hall {
         cells, turns, jam, tops, bottoms, glyph_tops, glyph_bottoms, inks, prints
         bee: load_bee(mut g, dir)?, finishes: finish_table()
         case_mesh: g.add(board_case()), case_finish: bloodshot.Material3D { albedo: v(0.055, 0.058, 0.062), roughness: 0.38, metallic: 0.6 }
-        back_mesh: g.add(move back), plate_mesh: g.add(move plate)
-        plate_finish: bloodshot.Material3D { albedo: v(0.80, 0.55, 0.20), albedo_map: plate_map, roughness: 0.36, metallic: 0.75 }
+        back_mesh: g.add(move back)
         panel: g.add(bloodshot.Mesh3D.panel())
         floor_mesh: g.add(move floor), floor_finish: floor_base
         wall_mesh: g.add(move wall), wall_finish: wall_base

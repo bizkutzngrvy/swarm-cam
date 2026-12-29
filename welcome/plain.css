@@ -1,4 +1,4 @@
 /* without JavaScript: the finished picture, and nothing that needs a script */
 .walk{height:auto}
 .stage{position:relative}
-.set video,.tile,.ask,.dial,[data-copy]{display:none}
+.set video,.tile,.ask,[data-copy]{display:none}

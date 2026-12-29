@@ -1,11 +1,11 @@
 #!/bin/bash
 # Build and render the Swarm Cam films with Bloodshot. For a Mac with Apple silicon.
 #
-#   bash bloodshot/film.sh setup                        fetch Bloodshot at the version we tested
-#   bash bloodshot/film.sh build frontpage              compile a film and let Bloodshot check it
-#   bash bloodshot/film.sh run frontpage FLAGS...       any Bloodshot flag: --stills, --render, --help
+#   bash films/film.sh setup                        fetch Bloodshot at the version we tested
+#   bash films/film.sh build frontpage              compile a film and let Bloodshot check it
+#   bash films/film.sh run frontpage FLAGS...       any Bloodshot flag: --stills, --render, --help
 #
-# Everything downloaded or built stays in bloodshot/.engine. Delete that folder to undo it all.
+# Everything downloaded or built stays in films/.engine. Delete that folder to undo it all.
 # To use another place, set BLOODSHOT_DIR to a full path.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,13 +33,13 @@ film() {
 case "${1:-}" in
   setup)
     [ "$(uname -s)-$(uname -m)" = Darwin-arm64 ] || say "tested only on a Mac with Apple silicon. For Linux and Windows, see Bloodshot's own guide."
-    for tool in git python3 ffmpeg xcrun; do command -v "$tool" >/dev/null || say "$tool is missing. See bloodshot/README.md."; done
+    for tool in git python3 ffmpeg xcrun; do command -v "$tool" >/dev/null || say "$tool is missing. See films/README.md."; done
     mkdir -p "$B"/{home,tmp,cache/xdg,cache/xdg-data,cache/blood}; chmod 700 "$B/cache/blood"
     inside
     [ -d "$B/src" ] || git clone -q https://github.com/anomalyco/bloodshot "$B/src"
     cd "$B/src"; git checkout -q "$PIN"
     ./scripts/bloodshot setup
-    echo "Ready. Next: bash bloodshot/film.sh build frontpage" ;;
+    echo "Ready. Next: bash films/film.sh build frontpage" ;;
   build)
     film "${2:-}"; inside; cd "$B/src"
     mkdir -p src/examples/studies

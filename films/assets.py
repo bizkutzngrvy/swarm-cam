@@ -1,6 +1,6 @@
 """Lay out the pictures and the bee the way the films ask for them. Python 3.9 or newer, nothing else needed.
 
-usage: python3 -I bloodshot/assets.py OUTDIR      writes OUTDIR/frontpage and OUTDIR/departures
+usage: python3 -I films/assets.py OUTDIR      writes OUTDIR/frontpage and OUTDIR/departures
 
 pictures.txt says which repository picture each film uses. The files in bee/ hold the bee as readable numbers,
 so the repository's privacy scan can read every byte of it; here it becomes the .glb parts Bloodshot loads.
