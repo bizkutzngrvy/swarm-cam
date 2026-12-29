@@ -21,7 +21,9 @@ export class Records {
     fs.readdirSync(this.root);
     const all = now - this.full >= FULL || now < this.full;
     const paths = [];
+    this.met = new Set();
     this.walk(this.root, this.depth, all, paths);
+    for (const d of this.dirs.keys()) if (!this.met.has(d)) this.dirs.delete(d);
     if (all) this.full = now;
     const seen = new Set(paths);
     for (const p of this.files.keys()) if (!seen.has(p)) this.files.delete(p);
@@ -39,6 +41,7 @@ export class Records {
 
   walk(dir, depth, all, paths) {
     let was = this.dirs.get(dir);
+    this.met.add(dir);
     try {
       const mtime = fs.statSync(dir).mtimeMs;
       if (!was || all || was.mtime !== mtime) {

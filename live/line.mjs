@@ -9,7 +9,7 @@ export class Line {
   /** Takes a page on. False when there are enough: that page asks by itself, as before. */
   add(res) {
     if (this.pages.size >= this.most) return false;
-    const page = { res, full: false, next: null, timer: null };
+    const page = { res, full: false, had: false, next: null, timer: null };
     res.on('close', () => this.leave(page));      // before anything else, so that no page stays behind
     res.on('error', () => this.leave(page));
     res.on('drain', () => {
@@ -24,14 +24,19 @@ export class Line {
     this.end ??= this.feed.follow((text, still) => { for (const p of this.pages) this.give(p, text, still); });
     const now = this.feed.current();
     if (now) this.give(page, now);
-    else res.flushHeaders();                      // the first reading is on its way and goes to every page
+    else {
+      // The picture is too old to hand out. The next reading goes to this page even when nothing changed in it.
+      res.flushHeaders();
+      this.feed.refresh().then(text => { if (this.pages.has(page) && !page.had) this.give(page, text); }, () => {});
+    }
     return true;
   }
 
   /** A slow page never piles up memory: while it is full, only the newest picture waits for it. */
   give(page, text, still = false) {
+    if (!still) page.had = true;
     if (page.full) { if (!still) page.next = text; return; }
-    if (page.res.write(still ? 'event: still\ndata: 1\n\n' : `data: ${text}\n\n`)) return;
+    if (page.res.write(still ? `event: still\ndata: ${text}\n\n` : `data: ${text}\n\n`)) return;
     page.full = true;
     page.timer = setTimeout(() => page.res.destroy(), this.stuck);
     page.timer.unref();

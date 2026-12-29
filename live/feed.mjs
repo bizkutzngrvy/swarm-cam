@@ -63,9 +63,12 @@ export class Feed {
     return this.going;
   }
 
+  /** Says which update is the newest, so that a page that missed one can tell. */
+  sign() { return JSON.stringify({ run: this.run, rev: this.rev }); }
+
   tell(text, still = false) { for (const f of this.followers) f(text, still); }
 
-  /** Calls each(text) for every change from now on, and each(null, true) as a sign of life. Returns the way to end it. */
+  /** Calls each(text) for every change from now on, and each(sign, true) as a sign of life. Returns the way to end it. */
   follow(each) {
     this.followers.add(each);
     this.line ??= this.begin();
@@ -77,7 +80,7 @@ export class Feed {
 
   /** While somebody watches: read when a file changes, and every few seconds in any case. */
   begin() {
-    let dirty = false, busy = false, ended = false, wait = null;
+    let dirty = false, busy = false, ended = false, wait = null, free = null;
     const watch = this.hints ? new Watch(() => this.readers.flatMap(r => r.places?.() ?? []), file => {
       if (file) for (const r of this.readers) r.touch?.(file);
       dirty = true;
@@ -89,24 +92,25 @@ export class Feed {
       while (dirty && !ended) {
         // A reading that began before the change may have missed it, so that one is let through first.
         await this.going?.catch(() => {});
+        if (ended) break;
         dirty = false;
         const from = performance.now();
         try { await this.refresh(); } catch { /* the next round tries again */ }
         // Many busy agents must not keep the computer busy: rest four times as long as the reading took.
         const rest = Math.max(REST, 4 * (performance.now() - from));
-        await new Promise(done => { wait = setTimeout(done, rest); wait.unref(); });
+        await new Promise(done => { free = done; wait = setTimeout(done, rest); wait.unref(); });
         wait = null;
       }
       busy = false;
     };
     const round = async () => {
       watch?.tend();
-      try { await (this.going ?? this.refresh()); this.tell(null, true); } catch { /* no sign of life: the page asks by itself */ }
+      try { await (this.going ?? this.refresh()); if (!ended) this.tell(this.sign(), true); } catch { /* no sign of life: the page asks by itself */ }
     };
     const timer = setInterval(round, this.round);
     timer.unref();
     round();
-    return { watch, end: () => { ended = true; clearInterval(timer); watch?.close(); } };
+    return { watch, end: () => { ended = true; clearInterval(timer); clearTimeout(wait); free?.(); watch?.close(); } };
   }
 
   async read() {

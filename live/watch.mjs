@@ -33,8 +33,10 @@ export class Watch {
         if (!name) this.hint(null);
         else if (wanted(path.basename(String(name))) || deep && !path.extname(String(name))) this.hint(path.join(dir, String(name)));
       });
-      w.on('error', () => this.drop(dir));
-      this.on.set(dir, { w, inode: id });
+      const mine = { w, inode: id };
+      // A late error of a watcher that was replaced must not end the new one.
+      w.on('error', () => { if (this.on.get(dir) === mine) this.drop(dir); });
+      this.on.set(dir, mine);
     } catch { /* no room for more, or not allowed. The regular reading covers this folder */ }
   }
 

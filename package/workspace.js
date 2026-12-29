@@ -103,8 +103,11 @@ window.CCWorkspace = (() => {
         publish();
       }
     });
-    async function poll() {
-      if (request || closed) return;
+    let more = false;
+    /** `anew`: one that is under way was asked too early, so ask once more after it. */
+    async function poll(anew = false) {
+      if (closed) return;
+      if (request) { more ||= anew; return; }
       request = new AbortController();
       const began = performance.now();
       // Let the first scan finish even if it takes longer than a poll.
@@ -126,12 +129,14 @@ window.CCWorkspace = (() => {
       } finally {
         clearTimeout(timer);
         request = null;
+        if (more) { more = false; poll(); }
       }
     }
 
     // ---- the open line. News comes down it at once. While it is silent, the page asks every 3 seconds.
     const QUIET = 7000;
     let heard = -Infinity, number = null, took = -Infinity, line = null, again = null, retry = 0;
+    const past = new Set();      // the starts of Swarm Cam that are over. Nothing late from them counts
     function alive() {
       failures = 0;
       if (!stopped) return false;
@@ -141,52 +146,62 @@ window.CCWorkspace = (() => {
     }
     /** Shows a feed unless it is older than what is on the page. `began`: when it was asked for. */
     function take(raw,next,began) {
+      const counted = Number.isSafeInteger(raw.run) && Number.isSafeInteger(raw.rev);
+      const other = number && counted && raw.run !== number.run;
+      // Asked for before the last news came, an answer cannot tell which start of Swarm Cam is newer.
+      if (counted && past.has(raw.run) || other && began < took) return;
       const back = alive();
-      const known = number && Number.isSafeInteger(raw.rev);
-      // Another run began to count anew. An answer from before the last news cannot tell which run is newer.
-      const old = known && (raw.run === number.run ? raw.rev <= number.rev : began < took);
+      const old = number && counted && !other && raw.rev <= number.rev;
       if (!old) {
+        if (other) past.add(number.run);
         data = next;
-        number = Number.isSafeInteger(raw.rev) ? {run:raw.run,rev:raw.rev} : null;
+        number = counted ? {run:raw.run,rev:raw.rev} : null;
         took = performance.now();
       }
       if (!old || back) publish();
     }
+    const same = raw => number && raw.run === number.run;
+    /** What came down the line. Only what fits the page counts as heard. For anything else the page asks Swarm Cam itself. */
     function hear(text) {
       if (closed) return;
+      let raw, next;
+      try { raw = JSON.parse(text); next = raw.threads ? clean(raw) : null; } catch { return; }
+      if (past.has(raw.run)) return;
+      if (next ? number && !same(raw) : !same(raw) || raw.rev > number.rev) { heard = -Infinity; poll(true); return; }
       heard = performance.now();
-      if (text === null) { if (alive()) publish(); return; }
-      try { const raw = JSON.parse(text); take(raw,clean(raw),performance.now()); } catch { /* the next one may be whole */ }
+      if (next) take(raw,next,heard);
+      else if (alive()) publish();
     }
+    function quiet() { if (!closed) { heard = -Infinity; poll(true); } }
     // A browser opens only a few connections to one place. So one page holds the line and passes the news to the others.
-    const others = typeof BroadcastChannel === 'function' ? new BroadcastChannel('swarm-cam-line') : null;
-    function quiet() { if (!closed) { heard = -Infinity; poll(); } }
-    // A text is news, null a sign of life, false says that the line broke.
-    if (others) others.onmessage = event => event.data === false ? quiet() : hear(typeof event.data === 'string' ? event.data : null);
-    let release = null;
+    // Without a way to share, every page asks by itself, as before.
+    let others = null, release = null;
+    try { if (navigator.locks && typeof EventSource === 'function') others = new BroadcastChannel('swarm-cam-line'); } catch { /* asking is enough */ }
+    // A text is news or a sign of life. false says that the line broke.
+    if (others) others.onmessage = event => event.data === false ? quiet() : hear(event.data);
     function open() {
-      if (closed || line || typeof EventSource !== 'function') return;
+      if (closed || line) return;
       retry = performance.now();
-      line = new EventSource('/live/events');
-      const pass = text => { hear(text); others?.postMessage(text); };
-      line.onmessage = event => pass(event.data);
-      line.addEventListener('still',()=>pass(null));
+      try { line = new EventSource('/live/events'); } catch { return; }
+      const pass = event => { hear(event.data); others.postMessage(event.data); };
+      line.onmessage = pass;
+      line.addEventListener('still',pass);
       line.onerror = () => {
         if (line?.readyState === 2) line = null;       // refused. Asked again later, below
         quiet();
-        others?.postMessage(false);
+        others.postMessage(false);
       };
     }
-    if (others && navigator.locks) {
-      navigator.locks.request('swarm-cam-line',()=>closed ? null : new Promise(done=>{ release = done; open(); })).catch(open);
-    } else open();
-    const holds = () => release || !others || !navigator.locks;
     poll();
+    if (others) navigator.locks.request('swarm-cam-line',()=>closed ? null : new Promise(done=>{ release = done; open(); })).catch(()=>{});
+    const check = () => { if (performance.now()-heard > QUIET) poll(); };
     const loop = setInterval(()=>{
-      if (performance.now()-heard > QUIET) poll();
-      if (!line && holds() && performance.now()-retry > 15000) open();
+      check();
+      if (release && !line && performance.now()-retry > 15000) open();
     },3000);
-    return {stop() {closed=true; clearInterval(loop); clearTimeout(again); request?.abort(); line?.close(); others?.close(); release?.(); board.stop();}};
+    // A tab that slept looks again as soon as it is seen.
+    document.addEventListener('visibilitychange',check);
+    return {stop() {closed=true; clearInterval(loop); clearTimeout(again); document.removeEventListener('visibilitychange',check); request?.abort(); line?.close(); others?.close(); release?.(); board.stop();}};
   }
   return {live,local,mine,start};
 })();

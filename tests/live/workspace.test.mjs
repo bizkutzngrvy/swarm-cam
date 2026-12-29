@@ -9,13 +9,13 @@ const feed = (run, rev, title = 'T' + rev) => ({ live: true, at: new Date().toIS
   sources: ['Claude Code', 'Codex'].map(tool => ({ tool, state: 'ok', found: 1, shown: 1, note: '' })), threads: [{ id: 'a', tool: 'Codex', title, state: 'asks', question: { text: 'Go?' } }] });
 const tick = async () => { for (let i = 0; i < 20; i++) await null; };
 
-function page({ stream = true } = {}) {
-  const p = { shown: [], polls: [], lines: [], at: 1000, reconnects: 0, timers: [], sent: [] };
+function page({ stream = true, follower = false, share = true } = {}) {
+  const p = { follower, shown: [], polls: [], lines: [], at: 1000, reconnects: 0, timers: [], sent: [] };
   const node = () => ({ classList: { add() {}, toggle() {} }, dataset: {}, replaceChildren() {}, append() {} });
   class EventSource { constructor() { this.on = {}; this.readyState = 1; p.lines.push(this); } addEventListener(k, f) { this.on[k] = f; } close() { this.closed = true; } }
-  class BroadcastChannel { constructor() { p.channel = this; } postMessage(x) { p.sent.push(x); } close() {} }
+  class BroadcastChannel { constructor() { if (!share) throw Error('no'); p.channel = this; } postMessage(x) { p.sent.push(x); } close() {} }
   const world = {
-    URLSearchParams, JSON, AbortController, performance: { now: () => p.at }, document: { body: node(), getElementById: node, createElement: node },
+    URLSearchParams, JSON, AbortController, performance: { now: () => p.at }, document: { body: node(), getElementById: node, createElement: node, addEventListener: (_, f) => { p.look = f; }, removeEventListener() {} },
     location: { protocol: 'http:', hostname: '127.0.0.1', search: '?live' }, BroadcastChannel,
     navigator: { locks: { request: async (_, f) => { if (p.follower) return; await f(); } } },
     setInterval: f => { p.beat = f; return 1; }, clearInterval() {}, clearTimeout() {}, setTimeout: (f, ms) => { if (ms === 1000) p.timers.push(f); return 1; },
@@ -67,8 +67,17 @@ test('one missed answer is no stop, two are, and the way back reconnects once', 
 test('Swarm Cam started again counts from one and is taken', async () => {
   const p = page();
   await tick();
-  p.say(feed(1, 90)); p.wait(10); p.say(feed(2, 1));
-  assert.equal(p.last()[0], 'T1');
+  p.say(feed(1, 90));
+  p.polls[0].good(feed(1, 90)); await tick();
+  p.wait(10); p.say(feed(2, 1, 'new'));
+  assert.equal(p.last()[0], 'T90', 'a start it does not know is checked first');
+  p.polls[1].good(feed(2, 1, 'new')); await tick();
+  assert.equal(p.last()[0], 'new');
+  p.wait(10); p.say(feed(1, 91, 'retired')); p.channel.onmessage({ data: JSON.stringify(feed(1, 92, 'retired')) });
+  p.wait(3000); p.beat();
+  for (const q of p.polls.slice(2)) q.good(feed(1, 93, 'retired'));
+  await tick();
+  assert.equal(p.last()[0], 'new', 'nothing late from the old one');
 });
 
 test('a silent line is covered by asking, and asking goes on until the line speaks', async () => {
@@ -91,13 +100,56 @@ test('a refused line is asked for again, and one page passes news to the others'
   p.lines[0].readyState = 2; p.lines[0].onerror();
   p.wait(3000); p.beat(); assert.equal(p.lines.length, 1);
   p.wait(16000); p.beat(); assert.equal(p.lines.length, 2);
-  const q = page(); q.follower = true; await tick();
+  const q = page({ follower: true }); await tick();
+  assert.equal(q.lines.length, 0);
   q.channel.onmessage({ data: JSON.stringify(feed(1, 7)) });
   assert.equal(q.last()[0], 'T7');
   q.polls[0].good(feed(1, 7)); await tick();
   const n = q.polls.length;
   q.channel.onmessage({ data: false });
   assert.equal(q.polls.length, n + 1, 'a broken line makes the others ask at once');
+});
+
+test('a second tab whose first request fails asks again, whatever the line says', async () => {
+  const q = page({ follower: true });
+  await tick();
+  const sign = () => q.channel.onmessage({ data: JSON.stringify({ run: 1, rev: 4 }) });
+  q.wait(3000); sign(); q.wait(600); q.polls[0].bad(); await tick();
+  assert.equal(q.polls.length, 2);
+  q.polls[1].good(feed(1, 4)); await tick();
+  assert.deepEqual(q.last(), ['T4', 'asks', false]);
+  const n = q.polls.length;
+  q.wait(3000); sign(); q.wait(3000); sign(); q.beat();
+  assert.equal(q.polls.length, n, 'in step, so nothing to ask');
+  q.channel.onmessage({ data: JSON.stringify({ run: 1, rev: 6 }) });
+  assert.equal(q.polls.length, n + 1, 'it missed one');
+});
+
+test('a sign of life from another update does not say that all is well', async () => {
+  const p = page({ follower: true });
+  await tick();
+  p.polls[0].good(feed(1, 1)); await tick();
+  p.wait(8000); p.beat(); p.polls[1].bad(); await tick(); p.wait(1000); p.timers.at(-1)(); p.polls[2].bad(); await tick();
+  assert.equal(p.last()[2], true);
+  p.channel.onmessage({ data: JSON.stringify({ run: 2, rev: 1 }) });
+  assert.equal(p.last()[2], true);
+});
+
+test('without a way to share, a page only asks', async () => {
+  const p = page({ share: false });
+  await tick();
+  assert.equal(p.lines.length, 0);
+  p.polls[0].good(feed(1, 1)); await tick();
+  p.wait(3000); p.beat();
+  assert.equal(p.polls.length, 2);
+});
+
+test('a tab that slept looks again when it is seen', async () => {
+  const p = page();
+  await tick();
+  p.say(feed(1, 1)); p.polls[0].good(feed(1, 1)); await tick();
+  p.look(); assert.equal(p.polls.length, 1);
+  p.wait(60000); p.look(); assert.equal(p.polls.length, 2);
 });
 
 test('news that is not whole changes nothing', async () => {

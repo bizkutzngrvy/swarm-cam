@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { Line } from '../../live/line.mjs';
 import { createServer, listen } from '../../live/server.mjs';
 import { Watch } from '../../live/watch.mjs';
-import { MIN, c, claude, uuid, world } from './make.mjs';
+import { MIN, c, claude, codex, uuid, world, x } from './make.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -30,7 +30,7 @@ async function serve(t, w, o) {
         text += d;
         for (let i; (i = text.indexOf('\n\n')) >= 0; text = text.slice(i + 2)) {
           const part = text.slice(0, i);
-          if (part.startsWith('event: still')) page.still++; else if (part.startsWith('data: ')) page.news.push(JSON.parse(part.slice(6)));
+          if (part.startsWith('event: still')) { page.still++; page.sign = JSON.parse(part.split('data: ')[1]); } else if (part.startsWith('data: ')) page.news.push(JSON.parse(part.slice(6)));
         }
       });
       done(page);
@@ -85,6 +85,58 @@ test('a burst from many sessions ends in the right state', async t => {
   await until(() => p.news.at(-1).threads.map(x => x.title).sort().join() === last.join());
 });
 
+test('1,000 decisions in both tools: every page ends with exactly what a separate list says', async t => {
+  const w = world(t), cwd = w.project('shop'), n = Date.now() - MIN, jobs = [];
+  for (let i = 0; i < 6; i++) {
+    jobs.push({ name: 'Claude ' + i, tool: 'c', ...claude(w, cwd, [c.user(n, 'Work ' + i)], { name: 'Claude ' + i }) });
+    jobs.push({ name: 'Codex ' + i, tool: 'x', ...codex(w, cwd, [x.start(n), x.user(n, 'Work ' + i)], { name: 'Codex ' + i }) });
+  }
+  const { open } = await serve(t, w), pages = [await open(), await open()], want = new Map();
+  await until(() => pages.every(p => p.news.at(-1)?.threads.length === 12));
+  const put = (j, line) => j.tool === 'c' ? add(j.file, j.id, line) : fs.appendFileSync(j.file, JSON.stringify(line) + '\n');
+  let seed = 11, wrote = 0, drops = 0;
+  const any = k => (seed = seed * 16807 % 2147483647) % k;
+  for (; wrote < 1000; wrote++) {
+    const j = jobs[any(12)], now = Date.now(), text = `Choice ${wrote}?`, claudes = j.tool === 'c';
+    if (j.ask) {
+      // An open question is answered, or the person stops the work.
+      if (any(4)) { put(j, claudes ? c.result(now, j.ask, 'Yes') : x.output(now, j.ask, 'Yes')); want.set(j.name, 'working '); }
+      else { put(j, claudes ? c.user(now, '[Request interrupted by user]') : x.abort(now, 'interrupted')); want.set(j.name, 'done '); }
+      j.ask = null;
+    } else if (want.get(j.name) === 'done ') {
+      if (claudes) put(j, c.user(now, 'More ' + wrote)); else { put(j, x.start(now)); put(j, x.user(now, 'More ' + wrote)); }
+      want.set(j.name, 'working ');
+    } else if (any(5)) {
+      j.ask = 'call_' + wrote;
+      put(j, claudes ? c.use(now, 'AskUserQuestion', { questions: [{ question: text, options: [] }] }, j.ask) : x.call(now, 'request_user_input', { questions: [{ question: text, options: [] }] }, j.ask));
+      want.set(j.name, 'asks ' + text);
+    } else { put(j, claudes ? c.say(now, 'Finished.') : x.end(now, 'Finished.')); want.set(j.name, 'done '); }
+    if (wrote % 100 === 50) { pages[1].close(); pages[1] = await open(); drops++; }
+    if (any(3) === 0) await wait(any(12));
+  }
+  pages.push(await open());
+  const list = m => [...m].sort().map(e => e.join(': ')).join('\n');
+  const shows = p => list(new Map((p.news.at(-1)?.threads ?? []).map(r => [r.title, r.state + ' ' + (r.question?.text ?? '')])));
+  assert.equal(want.size, 12);
+  try { await until(() => pages.every(p => shows(p) === list(want)), 5000); } catch { for (const p of pages) assert.equal(shows(p), list(want)); }
+  assert.equal(drops, 10);
+  for (const p of pages) { const revs = p.news.map(f => f.rev); assert.deepEqual(revs, [...new Set(revs)].sort((a, b) => a - b)); }
+});
+
+test('a page that comes late gets the picture even when nothing changes any more', async t => {
+  const w = world(t);
+  claude(w, w.project('shop'), [c.user(Date.now() - MIN, 'Paint'), c.use(Date.now() - MIN, 'AskUserQuestion', { questions: [{ question: 'Keep it?', options: [] }] })]);
+  let ahead = 0;
+  const { open, feed } = await serve(t, w, { now: () => Date.now() + ahead }), a = await open();
+  await until(() => a.still > 0);
+  ahead = 60000;                                  // the last reading is a minute old now
+  const b = await open();
+  await until(() => b.news.length);
+  assert.equal(b.news[0].threads[0].question.text, 'Keep it?');
+  assert.equal(b.news.length, 1);
+  assert.deepEqual(a.sign, { run: feed.run, rev: a.news.at(-1).rev });
+});
+
 test('what no file change tells is found by the regular reading, and a quiet line gives signs of life', async t => {
   const w = world(t), { id, file } = claude(w, w.project('shop'), [c.user(Date.now() - MIN, 'Paint the door')]);
   const { open } = await serve(t, w, { watch: false, round: 60 }), p = await open();
@@ -96,7 +148,8 @@ test('what no file change tells is found by the regular reading, and a quiet lin
 });
 
 test('a folder that comes later, and one that is replaced, are watched as well', async t => {
-  const w = world(t), { open } = await serve(t, w, { round: 100 }), p = await open(), cwd = w.project('shop');
+  // The regular reading comes late here, so only a watcher can be this quick.
+  const w = world(t), { open, feed } = await serve(t, w, { round: 1500 }), p = await open(), cwd = w.project('shop');
   await until(() => p.still > 1);
   const one = claude(w, cwd, [c.user(Date.now() - MIN, 'First job')], { name: 'First' });
   await until(() => title(p) === 'First');
@@ -104,8 +157,12 @@ test('a folder that comes later, and one that is replaced, are watched as well',
   await until(() => p.news.at(-1).threads.length === 0);
   const two = claude(w, cwd, [c.user(Date.now() - MIN, 'Second job')], { name: 'Second' });
   await until(() => title(p) === 'Second');
+  await until(() => feed.line.watch.on.has(path.join(w.claude, 'projects')));
+  const still = p.still;
+  await until(() => p.still > still);             // just after a regular reading
+  await wait(100);
   add(two.file, two.id, { type: 'custom-title', customTitle: 'Second again' });
-  await until(() => title(p) === 'Second again');
+  await until(() => title(p) === 'Second again', 1000);
   assert.notEqual(one.id, two.id);
 });
 
@@ -149,6 +206,7 @@ test('pages come and go: at most 16 lines, and no work when nobody looks', async
   for (let i = 0; i < 16; i++) pages.push(await open());
   const extra = await open();
   assert.equal(extra.code, 503);
+  assert.equal([...feed.followers].length, 1, 'all pages share one reading');
   pages[0].close();
   await until(() => feed.followers.size === 1);
   let again;
@@ -162,7 +220,7 @@ test('pages come and go: at most 16 lines, and no work when nobody looks', async
 
 test('a page that does not take its news keeps one picture waiting, then is let go', async () => {
   let each;
-  const line = new Line({ follow: f => { each = f; return () => { each = null; }; }, current: () => null }, { stuck: 60 });
+  const line = new Line({ follow: f => { each = f; return () => { each = null; }; }, current: () => null, refresh: () => new Promise(() => {}) }, { stuck: 60 });
   const res = Object.assign(new EventEmitter(), { got: [], ok: false, writeHead() {}, flushHeaders() {}, write(x) { this.got.push(x); return this.ok; }, destroy() { this.gone = true; this.emit('close'); } });
   assert.equal(line.add(res), true);
   for (let i = 0; i < 100; i++) each('{"rev":' + i + '}');
@@ -207,6 +265,8 @@ test('a watcher that cannot start or breaks is tried again', t => {
   assert.equal(made[0].closed, true);
   watch.tend();
   assert.equal(made.length, 2);
+  made[0].emit('error', Error('late'));
+  assert.equal(watch.on.size, 1, 'a late error leaves the new watcher alone');
   watch.close();
   assert.equal(made[1].closed, true);
 });
