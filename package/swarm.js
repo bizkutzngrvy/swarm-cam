@@ -60,7 +60,7 @@ const LAST = {asks: 'Asked you', stuck: 'Was stuck', done: 'Done'};
 const helping = t => (t.helpers || []).filter(h => h.state === 'working');
 // at work, as told by a report under 20 minutes old. An older one no longer says who works now
 const atWork = t => unverified(t) || t.state === 'done' ? [] : [...(t.state === 'working' && !t.question ? [{lead: true, tool: t.tool}] : []), ...helping(t).map(h => ({lead: false, tool: h.tool}))];
-const todo = t => { const at = ' in the original app'; return t.question ? t.question.text : kind(t) === 'stuck' ? 'Look at it' + at + '. It says it is stuck.' + (t.doing ? ' ' + t.doing : '') : 'Open it' + at + ' and answer. The question is not in the report.'; };
+const todo = t => { const at = ' in the original app'; return t.question ? t.question.text : t.old ? kind(t) === 'stuck' ? 'It said it was stuck.' + (t.doing ? ' ' + t.doing : '') : 'It asked you something. The question is not in the report.' : kind(t) === 'stuck' ? 'Look at it' + at + '. It says it is stuck.' + (t.doing ? ' ' + t.doing : '') : 'Open it' + at + ' and answer. The question is not in the report.'; };
 
 /* ---- small builders. Text goes in through textContent only ---- */
 const el = (tag, cls, text, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== null && text !== undefined) e.textContent = say(text); e.append(...kids.filter(Boolean)); return e; };
@@ -138,22 +138,24 @@ function top() {
   hint($('total'), 'Main agents and helpers whose last report says they are at work and is under 20 minutes old');
   put($('leads'), onlyOld ? 'Waiting to reconnect' : !feed ? 'Not known yet' : blind ? 'Not known' : many(leads, 'main agent') + ' at work');
   hint($('leads'), blind ? '' : many(leads, 'main agent') + ' and ' + many(work.length - leads, 'helper') + ' at work');
-  for (const [go, word] of [['asks', n => onlyOld ? 'asked you' : n === 1 ? 'asks you' : 'ask you'], ['stuck', n => !onlyOld ? 'stuck' : n === 1 ? 'was stuck' : 'were stuck'], ['stall', n => n === 1 ? 'stall' : 'stalls']]) {
-    const b = $('counts').querySelector('[data-go=' + go + ']'), n = l.filter(t => kind(t) === go).length; put(b, n + ' ' + word(n)); b.hidden = !n; }
+  // Who asks now and who asked before Swarm Cam lost touch are told apart.
+  for (const [go, word, past] of [['asks', n => n === 1 ? 'asks you' : 'ask you', () => 'asked you'], ['stuck', () => 'stuck', n => n === 1 ? 'was stuck' : 'were stuck'], ['stall', n => n === 1 ? 'stall' : 'stalls']]) {
+    const b = $('counts').querySelector('[data-go=' + go + ']'), all = l.filter(t => kind(t) === go), was = all.filter(t => t.old).length, now = all.length - was;
+    put(b, [now ? now + ' ' + word(now) : '', was ? was + ' ' + (past || word)(was) : ''].filter(Boolean).join(' / ')); b.hidden = !all.length; }
   put($('n-live'), blind ? '?' : l.length); put($('n-done'), blind ? '?' : done().length); put($('n-threads'), blind ? '? threads' : many((view === 'live' ? l : done()).length, 'thread'));
   put($('tab-live').firstChild, onlyOld ? 'Last seen ' : feed?.stopped ? 'Open ' : 'Live ');
   const s = $('source'); put(s, watching ? 'My agents' : !feed ? 'Connecting' : feed.sample ? 'Example' : 'My reports'); s.classList.toggle('sample', feed?.sample === true);
   put($('news'), notes.length ? notes[0] + (notes.length > 1 ? ' +' + (notes.length - 1) + ' more' : '') : ''); hint($('news'), notes.join('\n'));
-  systems(work); document.title = (l.some(t => RANK[kind(t)] < 2) ? '(' + l.filter(t => RANK[kind(t)] < 2).length + ') ' : '') + 'Swarm Cam | ' + s.textContent;
+  systems(work); const calls = l.filter(t => !t.old && RANK[kind(t)] < 2).length; document.title = (calls ? '(' + calls + ') ' : '') + 'Swarm Cam | ' + s.textContent;
 }
 let tiles = '';
 function systems(work) {      // one tile for each tool that the reports name. Both names of ChatGPT stand in one tile
-  const m = new Map(), tile = tool => { const key = tool === null ? '' : 'tool ' + tool.toLowerCase(); if (!m.has(key)) m.set(key, {tool, n: 0, all: 0, dark: 0, old: 0, waiting: 0, stuck: 0, finished: 0}); return m.get(key); };
-  for (const t of threads) { const lead = tile(t.tool); lead.all++; if (t.old) lead.old++; if (kind(t) === 'asks') lead.waiting++; if (kind(t) === 'stuck') lead.stuck++; if (kind(t) === 'done') lead.finished++; if (t.state === 'unknown' || t.state !== 'done' && unverified(t)) lead.dark++; for (const h of t.helpers || []) { const x = tile(h.tool); x.all++; if (h.state === 'unknown' || h.state === 'working' && unverified(t)) x.dark++; } }
+  const m = new Map(), tile = tool => { const key = tool === null ? '' : 'tool ' + tool.toLowerCase(); if (!m.has(key)) m.set(key, {tool, n: 0, all: 0, dark: 0, old: 0, waiting: 0, stuck: 0, waited: 0, halted: 0, finished: 0}); return m.get(key); };
+  for (const t of threads) { const lead = tile(t.tool); lead.all++; if (t.old) lead.old++; if (kind(t) === 'asks') lead[t.old ? 'waited' : 'waiting']++; if (kind(t) === 'stuck') lead[t.old ? 'halted' : 'stuck']++; if (kind(t) === 'done') lead.finished++; if (t.state === 'unknown' || t.state !== 'done' && unverified(t)) lead.dark++; for (const h of t.helpers || []) { const x = tile(h.tool); x.all++; if (h.state === 'unknown' || h.state === 'working' && unverified(t)) x.dark++; } }
   for (const w of work) tile(w.tool).n++;
   let l = [...m.values()].sort((a, b) => (a.tool === null) - (b.tool === null) || b.n - a.n || b.all - a.all || a.tool.localeCompare(b.tool));
   const room = innerWidth >= 2800 ? 6 : innerWidth >= 1700 ? 5 : 4;
-  if (l.length > room) { const rest = l.slice(room - 1); l = l.slice(0, room - 1); l.push({more: rest, old: rest.reduce((s,x)=>s+x.old,0), waiting: rest.reduce((s,x)=>s+x.waiting,0), stuck: rest.reduce((s,x)=>s+x.stuck,0), finished: rest.reduce((s,x)=>s+x.finished,0), n: rest.reduce((s, x) => s + x.n, 0), dark: rest.reduce((s, x) => s + x.dark, 0)}); }
+  if (l.length > room) { const rest = l.slice(room - 1); l = l.slice(0, room - 1); l.push({more: rest, old: rest.reduce((s,x)=>s+x.old,0), waiting: rest.reduce((s,x)=>s+x.waiting,0), stuck: rest.reduce((s,x)=>s+x.stuck,0), waited: rest.reduce((s,x)=>s+x.waited,0), halted: rest.reduce((s,x)=>s+x.halted,0), finished: rest.reduce((s,x)=>s+x.finished,0), n: rest.reduce((s, x) => s + x.n, 0), dark: rest.reduce((s, x) => s + x.dark, 0)}); }
   const cells = l.map(x => ({x, name: x.more ? x.more.length + ' more tools' : x.tool ?? 'Tool not told', n: !x.n && x.dark ? '?' : String(x.n) + (x.dark ? '+' : ''), wide: Math.round(100 * x.n / Math.max(1, work.length)),
     say: x.more ? x.more.map(y => (y.tool ?? 'Tool not told') + ' ' + (!y.n && y.dark ? '?' : y.n + (y.dark ? '+' : ''))).join(', ') : 'Main agents and helpers at work' + (x.dark ? '. Some reports are old or do not tell, so there may be more' : '')}));
   if (watching) {
@@ -163,6 +165,8 @@ function systems(work) {      // one tile for each tool that the reports name. B
       if (x.n) parts.push(x.n + ' working');
       if (x.waiting) parts.push(x.waiting + ' waiting');
       if (x.stuck) parts.push(x.stuck + ' stuck');
+      if (x.waited) parts.push(x.waited + ' waited');
+      if (x.halted) parts.push(x.halted + (x.halted === 1 ? ' was stuck' : ' were stuck'));
       if (x.finished && !parts.length) parts.push(x.finished + ' done');
       if (x.old) parts.push('Old');
       cell.n = parts.join(' / ') || 'Idle';
@@ -182,7 +186,7 @@ function alertBar() {
   const t = l[0], box = $('alert'); box.hidden = !t; if (!t) { told = ''; put($('tell'), ''); return; }
   const w = waits(t), key = alertKey(t), asks = kind(t) === 'asks'; box.classList.toggle('seen', seen.has(key)); box.dataset.id = t.id;
   put($('a-more'), l.length > 1 ? '+' + (l.length - 1) + ' more' : ''); put($('a-word'), t.old ? 'Last known' : 'Needs you now'); put($('a-name'), t.name); put($('a-when'), (asks ? 'asked you' : t.old ? 'was stuck' : 'is stuck') + (w === Infinity ? '' : asks ? ' ' + ago(w) : ', ' + span(w))); put($('a-todo'), todo(t));
-  $('answer-where').hidden = !asks;
+  $('answer-where').hidden = !asks || t.old;
   const o = t.question?.options || [], sig = JSON.stringify(o); if ($('a-options').dataset.sig !== sig) { $('a-options').dataset.sig = sig; $('a-options').replaceChildren(...o.map(x => el('span', 'opt', x))); }
   hint($('a-seen'), 'Quiets the alert. Answer in the original conversation.');
   $('a-seen').hidden = seen.has(key);
@@ -295,9 +299,9 @@ function detail(t) {
   out.push(el('div', 'identity', null, field('Project', t.project), field('Feature', t.feature),
     field('Platform', t.tool), field('Model', t.model)));
   out.push(el('div', 'd-top', null, watching && !t.old && !t.helpers ? null : el('b', '', head), t.old ? null : el('small', '', age(t) === null || age(t) < -90 ? 'Report ' + seenWord(t) : 'Last report ' + seenWord(t))));
-  if (k === 'asks' || k === 'stuck') out.push(el('div', 'd-you on' + (k === 'stuck' ? ' stuck' : ''), null, el('h3', '', 'For you'), el('p', '', todo(t)), t.question?.options.length ? el('div', 'd-opts', null, ...t.question.options.map(o => el('span', 'opt', o))) : null, wait === null ? null : el('small', '', (k === 'asks' ? 'Waiting ' : 'Stopped ') + span(wait) + (k === 'asks' ? '.' : ' ago.')), t.question ? el('small', '', 'Reply in the original conversation.') : null));
+  if (k === 'asks' || k === 'stuck') out.push(el('div', 'd-you on' + (k === 'stuck' ? ' stuck' : ''), null, el('h3', '', t.old ? 'Last known' : 'For you'), el('p', '', todo(t)), t.question?.options.length ? el('div', 'd-opts', null, ...t.question.options.map(o => el('span', 'opt', o))) : null, wait === null ? null : el('small', '', (k === 'asks' ? 'Waiting ' : 'Stopped ') + span(wait) + (k === 'asks' ? '.' : ' ago.')), t.question && !t.old ? el('small', '', 'Reply in the original conversation.') : null));
   else out.push(el('div', 'd-you', t.old ? 'Updates paused until Swarm Cam reconnects.' : k === 'unknown' ? 'Status unknown' : k === 'stall' ? 'No report for ' + span(age(t)) + '. Look if it still works' : 'Nothing for you to do right now'));
-  if (!watching || t.doing) out.push(part(t.old ? 'Last known activity' : k === 'done' ? 'What it did last:' : 'The job right now:', el('p', '', t.doing || 'Not told'), s === null ? null : el('small', '', {works: 'Working for ', stall: 'Working for ', asks: 'Waiting for ', stuck: 'Stuck for ', done: 'Done for ', unknown: 'In this state for '}[k] + span(s) + '.')));
+  if (!watching || t.doing) out.push(part(t.old ? 'Last known activity' : k === 'done' ? 'What it did last:' : 'The job right now:', el('p', '', t.doing || 'Not told'), s === null || t.old ? null : el('small', '', {works: 'Working for ', stall: 'Working for ', asks: 'Waiting for ', stuck: 'Stuck for ', done: 'Done for ', unknown: 'In this state for '}[k] + span(s) + '.')));
   if (t.next?.length) out.push(part('Next:', el('ol', '', null, ...t.next.map(x => el('li', '', null, el('span', '', x))))));
   if (t.said) out.push(part('What you asked for:', el('p', '', t.said)));
   if (t.helpers?.length) out.push(part('Helpers:', el('ul', '', null, ...[...t.helpers].sort((a, b) => (b.state === 'working') - (a.state === 'working')).map(h => el('li', 'd-helper', null, mark(h.tool), el('span', '', h.job || 'Job not told'), el('em', h.state, {working: 'Working', asks: 'Asks', stuck: 'Stuck', done: 'Done', unknown: 'Unknown'}[h.state]), h.doing || h.model ? el('small', '', [h.doing, h.model].filter(Boolean).join(' / ')) : null)))));

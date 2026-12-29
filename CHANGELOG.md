@@ -9,6 +9,8 @@
 - One rule for age on every page: a working thread is stale after 20 minutes. A thread that waits for you says how long it waits.
 - Stream desk: **Clear now** and **Take a break** stay in reach while you scroll, and **Show on air** is never cut off.
 - The threads page and the studio build again only what changed. The keyboard keeps its place, clips play on, and a list or menu you opened stays put.
+- Who waits for you now and who waited before a stop are counted apart.
+- A small project picture that failed to load comes back by itself, and two threads that show the same file keep their own names.
 
 ## 0.1.1 (2026-12-22)
 

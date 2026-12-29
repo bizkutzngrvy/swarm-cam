@@ -64,6 +64,13 @@ window.CCPreviews = (() => {
     const stuck=!t.question && t.state==='stuck';
     return t.old ? stuck ? 'Was stuck' : name+' asked you' : stuck ? 'Stuck' : name+' needs you';
   }
+  /** Who waits now, and who only did when Swarm Cam was last heard. The two are never one number. */
+  function waits(now,before) {
+    return [now || !before ? now+' waiting' : '', before ? before+' waited' : ''].filter(Boolean).join(' / ');
+  }
+  function mine(now,before) {
+    return now || !before ? 'Needs me ('+now+')'+(before ? ' / before ('+before+')' : '') : 'Needed me ('+before+')';
+  }
   /** A length of time in words, the same on every page. */
   function span(minutes) {
     return minutes<1 ? 'under 1 min' : minutes<120 ? Math.floor(minutes)+' min' : minutes<2880 ? Math.floor(minutes/60)+' h' : Math.floor(minutes/1440)+' days';
@@ -112,9 +119,14 @@ window.CCPreviews = (() => {
     const held=document.activeElement, inside=held!==box && box.contains(held);
     const who=e=>[e.className,e.dataset.key,e.getAttribute('href')].join('|');
     const alike=()=>[...box.querySelectorAll(held.tagName)].filter(e=>who(e)===name);
+    const reach=()=>[...box.querySelectorAll('a[href],button:not(:disabled),select')], spot=inside ? reach().indexOf(held) : -1;
     const name=inside && who(held), nth=inside ? alike().indexOf(held) : -1;
     put(box,parts);
-    if (inside && document.activeElement!==held) (held.isConnected ? held : alike()[nth])?.focus({preventScroll:true});
+    if (!inside || document.activeElement===held) return;
+    // Gone for good: the chosen one takes over, or else what stands in its place now.
+    const rest=reach();
+    const next=held.isConnected ? held : alike()[nth] || held.hasAttribute('aria-pressed') && box.querySelector('[aria-pressed=true]') || rest[Math.min(spot,rest.length-1)];
+    next?.focus({preventScroll:true});
   }
   setInterval(()=>{
     for (const label of document.querySelectorAll('[data-report-time]')) {
@@ -122,5 +134,5 @@ window.CCPreviews = (() => {
       if (label.textContent!==value) label.textContent=value;
     }
   },15000);
-  return {media,latest,ageLabel,elapsed,span,swap,kind,from,need,load,loadWithRetry,livePath};
+  return {media,latest,ageLabel,elapsed,span,swap,waits,mine,kind,from,need,load,loadWithRetry,livePath};
 })();

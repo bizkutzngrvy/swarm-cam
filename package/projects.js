@@ -32,6 +32,7 @@ function age(t) {
   return CCPreviews.elapsed(CCPreviews.from(t),t.old ? 'old' : CCPreviews.kind(t));
 }
 let reports = [], events = [], original = [], step = 0, project = '', thread = '', only = false;
+const fileKey = a => a ? JSON.stringify([a.owner.id,a.src,a.id]) : '';      // two threads may show the same file
 let selectedFile = '', signature = '', revealed = null;
 const incoming = new URLSearchParams(location.search);
 let requested = incoming.get('pick'), initial = true;
@@ -43,7 +44,7 @@ reduced.onchange = () => {
 };
 const isVideo = a => /\.(webm|mp4)$/i.test(a.src);
 function showPreview(files) {
-  const slide = files.find(a => a.src === selectedFile) || newestPreview(files);
+  const slide = files.find(a => fileKey(a) === selectedFile) || newestPreview(files);
   const box = el('image');
   if (slide?.src !== box.dataset.source || !slide) {
     box.replaceChildren();
@@ -78,14 +79,16 @@ function showPreview(files) {
       CCPreviews.load(item,slide.src);
     }
   }
+  const shown = box.querySelector('img,video,canvas'), words = slide?.label || project;
+  if (shown?.tagName === 'IMG') shown.alt = words; else shown?.setAttribute('aria-label',words);
   CCPreviews.swap(el('gallery'),files.map((a, i) => {
     const b = node(files.length > 1 ? 'button' : 'div');
     b.append(node('strong', a.label || 'Preview ' + (i + 1)), node('small',
       'Thread ' + (a.owner.title || 'not reported')),node('small',origin(a.owner)));
     if (files.length === 1) return b;
-    b.dataset.key = a.src;
+    b.dataset.key = fileKey(a);
     b.setAttribute('aria-pressed', String(a === slide));
-    b.onclick = () => { selectedFile = a.src; draw(); el('gallery').querySelector('[aria-pressed=true]')?.focus(); };
+    b.onclick = () => { selectedFile = fileKey(a); draw(); el('gallery').querySelector('[aria-pressed=true]')?.focus(); };
     return b;
   }));
 }
@@ -103,9 +106,9 @@ function draw() {
   }
   el('all').setAttribute('aria-pressed', String(!only));
   el('needs').setAttribute('aria-pressed', String(only));
-  const pending = matching.filter(needs).length;
-  el('needs').classList.toggle('pending', pending > 0);
-  el('needs').textContent = (pending && matching.filter(needs).every(t=>t.old) ? 'Needed me (' : 'Needs me (') + pending + ')';
+  const pending = matching.filter(needs), before = pending.filter(t => t.old).length;
+  el('needs').classList.toggle('pending', pending.length > 0);
+  el('needs').textContent = CCPreviews.mine(pending.length - before,before);
   el('count').textContent = groups.size + (groups.size === 1 ? ' project' : ' projects');
   const sum = [...groups.values()].flat().length;
   el('total').textContent = sum + (sum === 1 ? ' thread' : ' threads');
@@ -123,12 +126,11 @@ function draw() {
         pic.preload='metadata'; pic.muted=true; pic.playsInline=true;
         pic.setAttribute('aria-hidden','true');
       } else pic.alt='';
-      pic.onerror=()=>pic.replaceWith(node('span', [...key][0].toUpperCase(), 'empty-pic'));
-      CCPreviews.load(pic,still.src); b.append(pic);
+      CCPreviews.loadWithRetry(pic,still.src,node('span', [...key][0].toUpperCase(), 'empty-pic'),()=>{}); b.append(pic);
     } else b.append(node('span', [...key][0].toUpperCase(), 'empty-pic'));
-    const left = node('span'), blocked = group.filter(needs).length;
-    left.append(node('strong', key), node('small', blocked ? blocked + (group.every(t=>t.old) ? ' waited' : ' waiting') :
-      group.length + (group.length === 1 ? ' thread' : ' threads'), blocked ? 'waiting' : ''));
+    const left = node('span'), blocked = group.filter(needs), was = blocked.filter(t => t.old).length;
+    left.append(node('strong', key), node('small', blocked.length ? CCPreviews.waits(blocked.length - was,was) :
+      group.length + (group.length === 1 ? ' thread' : ' threads'), blocked.length ? 'waiting' : ''));
     b.append(left); b.setAttribute('aria-pressed', String(key === project));
     b.onclick = () => {
       project = key; thread = selectedFile = ''; draw();
@@ -173,10 +175,10 @@ function draw() {
   el('stack').textContent = [t.project_type, t.stack].filter(Boolean).join(' / ');
   // Prefer the selected thread. A decision with no media may use another
   // thread's project preview. Each file retains the reporter's attribution.
-  if (!previews.some(a => a.src === selectedFile)) {
+  if (!previews.some(a => fileKey(a) === selectedFile)) {
     const own = media([t]);
     const filtered = media(rows);
-    selectedFile = (newestPreview(own) || newestPreview(filtered) || newestPreview(previews))?.src || '';
+    selectedFile = fileKey(newestPreview(own) || newestPreview(filtered) || newestPreview(previews));
   }
   showPreview(previews);
   const helpers = t.helpers?.length;
@@ -259,7 +261,7 @@ el('next').onclick = () => {
     const t = reports.find(x => x.id === event.thread);
     Object.assign(t,event.set); project = t.project;
     el('summary').textContent = 'Update ' + step + ' of ' + events.length + ' / ' + project;
-    thread = t.id; selectedFile = event.set.makes?.at(-1)?.src || '';
+    thread = t.id; selectedFile = fileKey(media([t]).findLast(a => a.src === event.set.makes?.at(-1)?.src));
   }
   only = false;
   el('platforms').value = el('models').value = el('search').value = '';

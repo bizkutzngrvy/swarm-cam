@@ -75,7 +75,7 @@ function fact(label,value) {
 }
 function channel(name, tasks) {
   const source = preview(tasks);
-  const waitingRows = tasks.filter(pending);
+  const waitingRows = tasks.filter(pending).sort((a,b) => Boolean(a.old)-Boolean(b.old));
   const ask = waitingRows[0];
   const link = part('a',null,'channel');
   const url = new URL(el('open').href);
@@ -104,7 +104,7 @@ function channel(name, tasks) {
   const title = part('span',null,'caption');
   title.append(part('strong',name));
   if (owner.old && !ask) title.append(part('span','Last known','state'));
-  else if (waitingRows.length > 1) title.append(part('span',waitingRows.length+(waitingRows.every(t=>t.old) ? ' waited' : ' waiting'),'state'));
+  else if (waitingRows.length > 1) title.append(part('span',CCPreviews.waits(waitingRows.filter(t=>!t.old).length,waitingRows.filter(t=>t.old).length),'state'));
   else if (ask) title.append(part('span',ask.old ? CCPreviews.need(ask,ask.model||undefined) : ask.state === 'stuck' ? 'Blocked' : (ask.model ? ask.model + ' needs you' : 'Needs you'),'state'));
   else title.append(part('span',count(tasks.length,'thread'),'total'));
   const details = part('span',null,'facts');
@@ -152,7 +152,8 @@ function draw() {
   el('numbers').textContent = (watching ? 'My agents  /  ' : personal ? 'My reports  /  ' : 'Example  /  ') + [count(visible.length,'project'),count(tasks.length,'thread'),count(models.size,'model')].join('  /  ');
   el('all').setAttribute('aria-pressed',String(!urgent));
   el('urgent').setAttribute('aria-pressed',String(urgent));
-  el('urgent').textContent = 'Needs me (' + waiting.length + ')';
+  const now = waiting.filter(([,list]) => list.some(t => pending(t) && !t.old)).length;
+  el('urgent').textContent = CCPreviews.mine(now,waiting.length-now);
   const selected = document.activeElement?.closest('.channel')?.querySelector('.caption strong')?.textContent;
   const prior = new Map([...wall.children].map(a=>[a.querySelector('.caption strong').textContent,a]));
   const links = visible.map(([name,list])=>{

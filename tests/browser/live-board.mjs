@@ -124,13 +124,16 @@ try {
   await page.waitForFunction(()=>document.querySelector('#a-todo').textContent==='Keep the garden?');
   await capture('stopped');
   assert.match(await page.innerText('#systems'),/Codex\s+Old/);
-  assert.match(await page.innerText('#systems'),/Claude Code\s+1 waiting \/ Old/);
+  assert.match(await page.innerText('#systems'),/Claude Code\s+1 waited/);
   assert.match((await page.locator('.row.old').allInnerTexts()).join(' '),/Asked you/);
   assert.match(await page.innerText('#rows'),/Ready\?/);
   assert.doesNotMatch(await page.innerText('#news'),/agents\.js/);
   assert.match(await page.innerText('#systems'),/Other\s+1 waiting/);
   assert.equal(await page.locator('.row.old').count(),2);
   assert.doesNotMatch((await page.locator('.row.old').allInnerTexts()).join(' '),/seen just now/);
+  // One asks now, one asked before the stop: two counts, and only the first is a call.
+  assert.equal(await page.innerText('#counts [data-go=asks]'),'1 asks you / 1 asked you');
+  assert.match(await page.title(),/^\(1\)/);
   assert.match(await page.innerText('#news'),/broken.js/);
   assert.equal(await page.locator('#alert:visible').count(),1);
   manualAsk=false;
@@ -226,17 +229,37 @@ try {
     await extra.waitForTimeout(300);
     assert.ok(await extra.evaluate(()=>held.isConnected&&held===document.activeElement),path+' '+(view||box)+' keeps '+before);
   }
+  // A project that ends hands the keyboard on. Who waits now and who waited before are two counts.
+  await extra.goto(local+'package/studio.html?live');
+  await extra.waitForSelector('.pick');
+  assert.deepEqual(await extra.evaluate(()=>{
+    const show=list=>{rows=list;projects=groupBy(rows,'project');draw();}, all=rows, name=()=>document.activeElement.textContent.replace(/^No preview|\u25cf$/g,'');
+    selectView('focus');scene.querySelectorAll('.pick')[1].focus();
+    const first=name();show([{...all.find(t=>t.project===first),id:'new'},...all]);
+    const more=name()===first;show(all.filter(t=>t.project!==first));
+    const gone=document.activeElement.className;show(all.map((t,i)=>({...t,old:i<8})));
+    return [more,gone,el('count').textContent.split('   /   ').slice(2).join(' / ')];
+  }),[true,'pick','5 waiting / 5 waited']);
+  await extra.goto(local+'package/projects.html?live');
+  await extra.waitForSelector('#tasks button');
+  assert.deepEqual(await extra.evaluate(()=>{
+    const same=reports.slice(0,3).map((t,i)=>({...t,project:'One',makes:[{label:'Shot '+i,src:'sample/pictures/cloud-climb.jpg'}]}));
+    const on=()=>[el('gallery').querySelector('[aria-pressed=true] strong').textContent,el('image').firstChild.alt];
+    update(same);el('gallery').children[1].click();const picked=on();update([...same].reverse());const turned=on();
+    update(same.map((t,i)=>({...t,state:'asks',old:i>0})));
+    return [picked,turned,el('needs').textContent,el('list').querySelector('small').textContent];
+  }),[['Shot 1','Shot 1'],['Shot 1','Shot 1'],'Needs me (1) / before (2)','1 waiting / 2 waited']);
   current=feed([row],0,1);
   await extra.goto(local+'package/desk.html?live');
   await extra.getByText(/found sessions stay private/i).waitFor();
   await extra.clock.install();
-  for (const [path,selector] of [['overview.html','.channel'],['studio.html','#scene']]) {
+  for (const [path,selector,none='.missing'] of [['overview.html','.channel'],['studio.html','#scene'],['projects.html','#list','.empty-pic']]) {
     missing = true;
     await extra.goto(local+'package/'+path+'?live');
-    await extra.waitForSelector(selector+' .missing');
+    await extra.waitForSelector(selector+' '+none);
     missing = false;
     await extra.clock.fastForward(18000);
-    assert.ok(await extra.locator(selector+' .missing').count());
+    assert.ok(await extra.locator(selector+' '+none).count());
     await extra.clock.fastForward(13000);
     await extra.waitForFunction(selector=>document.querySelector(selector+' img')?.naturalWidth>0,selector);
   }

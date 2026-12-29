@@ -222,7 +222,7 @@ function focusScene() {
     const media=CCPreviews.media(group);
     const still=media.find(m=>!/\.(mp4|webm)$/i.test(m.src));
     b.append(frame(still||preview(group),true),node('span','',name));
-    b.dataset.key=group[0].id;
+    b.dataset.key=name;
     b.setAttribute('aria-pressed',String(name===active));
     b.onclick=()=>{active=name;draw();};
     if (group.some(pending)) b.append(node('span','dot','\u25cf'));
@@ -305,9 +305,9 @@ function draw() {
   el('asks').parentElement.title=config.view==='queue'?'Decisions are always shown in this view':'';
   el('asks').disabled=config.view==='queue';
   el('columns').title='Change columns and switch to Project wall';
-  const waiting=rows.filter(pending).length;
+  const waiting=rows.filter(pending), past=waiting.filter(t=>t.old).length;
   const count=(n,label)=>n+' '+label+(n===1?'':'s');
-  el('count').textContent=count(projects.size,'project')+'   /   '+count(rows.length,'thread')+'   /   '+count(waiting,'thread')+(waiting && rows.filter(pending).every(t=>t.old) ? ' waited' : ' waiting');
+  el('count').textContent=count(projects.size,'project')+'   /   '+count(rows.length,'thread')+'   /   '+CCPreviews.waits(waiting.length-past,past);
   if (!projects.has(active)) active=projects.keys().next().value;
   const prev=scene.querySelector('.picker');
   const offset=prev?[prev.scrollTop,prev.scrollLeft]:[0,0];
