@@ -163,7 +163,7 @@ tall.addEventListener('change', () => {
 
 // ---- copy buttons
 const LINES = {
-  start: 'npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.1.1/swarm-cam.tgz',
+  start: 'npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases/download/v0.2.0/swarm-cam.tgz',
   askai: $('askai').textContent,
 };
 const PASTE = { start: 'Copied. Paste in your terminal', askai: 'Copied. Paste in Claude Code or Codex' };

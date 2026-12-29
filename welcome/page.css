@@ -1,24 +1,33 @@
-*{box-sizing:border-box;border-radius:0}
-html{scroll-behavior:smooth}
-body{margin:0;background:#17181b;color:#f3ecd8;font:400 19px/1.5 "Swarm Handheld",system-ui,sans-serif}
-a{color:#ffc56b;text-underline-offset:4px}
+/* The public page: the film's hall goes on down the page. The same wall and sun, the headings on flaps, the three screens in steel cases, the film in the monitor, and the start line on a steel plate.
+   The parts are the app's own, from package/hall/. --k is one pixel at 1440 x 900. */
+/* --back, --b...: behind a plate lies its own steel, behind a small part the color of its face, clear of the cut corners. At an in-between screen density (1.25, 1.5, some phones) the pieces of a nine-slice can meet with a gap of one dot; it then shows the part's own color */
+:root{color-scheme:dark;--bkey:linear-gradient(#6b6e79 calc(0*var(--k)),#848695 calc(1*var(--k)),#505561 calc(2*var(--k)),#434950 calc(3*var(--k)),#383e43 calc(4*var(--k)),#2f3236 calc(6.5*var(--k)),#2f3236 calc(100% - 6.5*var(--k)),#303437 calc(100% - 2*var(--k)),#45494c calc(100% - 1*var(--k)),#4e4f53 calc(100% - 0*var(--k))) 50%/calc(100% - 16*var(--k)) calc(100% - 7*var(--k)) no-repeat,linear-gradient(90deg,#2c2d31 calc(0*var(--k)),#2f3236 calc(6.5*var(--k)),#2f3236 calc(100% - 6.5*var(--k)),#2e3034 calc(100% - 0*var(--k))) 50%/calc(100% - 7*var(--k)) calc(100% - 16*var(--k)) no-repeat;--bgo:linear-gradient(#ffb725 calc(0*var(--k)),#fbbf36 calc(1*var(--k)),#ffda68 calc(2*var(--k)),#f6c040 calc(3*var(--k)),#ffbd29 calc(4*var(--k)),#ffac19 calc(5.5*var(--k)),#ffac19 calc(100% - 5.5*var(--k)),#ffad2c calc(100% - 4*var(--k)),#ffad31 calc(100% - 3*var(--k)),#f3a633 calc(100% - 2*var(--k)),#e59c2e calc(100% - 1*var(--k)),#c4540f calc(100% - 0*var(--k))) 50%/calc(100% - 16*var(--k)) calc(100% - 9*var(--k)) no-repeat,linear-gradient(90deg,#fead19 calc(0*var(--k)),#ffac19 calc(5.5*var(--k)),#ffac19 calc(100% - 5.5*var(--k)),#ffac19 calc(100% - 0*var(--k))) 50%/calc(100% - 9*var(--k)) calc(100% - 16*var(--k)) no-repeat;--bbank:linear-gradient(#181920 calc(0*var(--k)),#191b1f calc(3*var(--k)),#191b1f calc(100% - 3*var(--k)),#1a1c20 calc(100% - 1*var(--k)),#212327 calc(100% - 0*var(--k))) 50%/calc(100% - 10*var(--k)) calc(100% - 4*var(--k)) no-repeat,linear-gradient(90deg,#1c1d21 calc(0*var(--k)),#191b1f calc(3*var(--k)),#191b1f calc(100% - 3*var(--k)),#191b1f calc(100% - 0*var(--k))) 50%/calc(100% - 4*var(--k)) calc(100% - 10*var(--k)) no-repeat;--brail:linear-gradient(#303236 0 0) 50%/calc(100% - 34*var(--k)) calc(100% - 8*var(--k)) no-repeat,linear-gradient(#303236 0 0) 50%/calc(100% - 8*var(--k)) calc(100% - 34*var(--k)) no-repeat;--bwell:linear-gradient(#181a1e 0 0) 50%/calc(100% - 34*var(--k)) calc(100% - 8*var(--k)) no-repeat,linear-gradient(#181a1e 0 0) 50%/calc(100% - 8*var(--k)) calc(100% - 34*var(--k)) no-repeat;--back:50%/calc(100% - 22*var(--k)) calc(100% - 22*var(--k)) no-repeat;--k:clamp(1px,min(100vw/1440,100vh/900),2.2px);--side:clamp(18px,4vw,56px);--ink:#fff6da;--soft:#e4e4e4;--gold:#ffbf49;--dark:#1c1206;
+ --in:calc(22*var(--k)) calc(28*var(--k)) calc(32*var(--k)) calc(28*var(--k))/calc(8*var(--k)) calc(12*var(--k)) calc(18*var(--k)) calc(12*var(--k));
+ --key:url(../package/hall/key.webp) 44 56 64 56 fill/var(--in);--keydown:url(../package/hall/key-down.webp) 44 56 64 56 fill/var(--in);--gokey:url(../package/hall/go.webp) 44 56 64 56 fill/var(--in);--godown:url(../package/hall/go-down.webp) 44 56 64 56 fill/var(--in);
+ --bank:url(../package/hall/bank.webp) 40 80 76 44 fill/calc(20*var(--k)) calc(40*var(--k)) calc(38*var(--k)) calc(22*var(--k))/calc(8*var(--k)) calc(26*var(--k)) calc(24*var(--k)) calc(10*var(--k));
+ --plate:url(../package/hall/wide.webp) 76 136 136 80 fill/calc(38*var(--k)) calc(68*var(--k)) calc(68*var(--k)) calc(40*var(--k))/calc(8*var(--k)) calc(42*var(--k)) calc(47*var(--k)) calc(14*var(--k));
+ --case:url(../package/hall/case.webp) 80 140 150 90 fill/calc(40*var(--k)) calc(70*var(--k)) calc(75*var(--k)) calc(45*var(--k))/calc(10*var(--k)) calc(40*var(--k)) calc(48*var(--k)) calc(14*var(--k))}
+*{box-sizing:border-box;border-radius:0;min-width:0}
+html{scroll-behavior:smooth;background:#cbb99f}
+body{margin:0;color:var(--soft);font:400 19px/1.5 "Swarm Handheld",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0;z-index:-2;background:url(../package/hall/wall.webp) 50% 0/cover no-repeat}
+a{color:var(--gold);text-underline-offset:4px}
 img,video{display:block;max-width:100%}
-:focus-visible{outline:3px solid #f0a73a;outline-offset:3px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;box-shadow:0 0 0 3px #101114,0 0 0 8px #101114}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 [hidden]{display:none!important}
 
-button,a.b{font:600 17px/1 "Swarm Handheld",sans-serif;min-height:50px;padding:0 22px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #f3ecd8;background:#17181b;color:#f3ecd8;text-decoration:none;cursor:pointer}
-button:hover,a.b:hover{background:#f3ecd8;color:#17181b}
-.go{background:#f0a73a;border-color:#f0a73a;color:#17181b}
-.go:hover{background:#ffc56b}
+button,a.b,nav a{font:600 17px/1.1 "Swarm Handheld",sans-serif;min-height:50px;padding:0 24px;display:inline-flex;align-items:center;justify-content:center;text-align:center;border:0 solid;border-image:var(--key);background:var(--bkey);color:var(--ink);text-shadow:0 1px 1px #000b;text-decoration:none;cursor:pointer}
+:is(button,a.b,nav a):hover{color:#fff;filter:brightness(1.18)}:is(button,a.b,nav a):active{border-image:var(--keydown);padding-top:2px;filter:none}
+.go,.go:hover{border-image:var(--gokey);background:var(--bgo);color:var(--dark);text-shadow:0 1px 0 #ffe9b566}.go:hover{filter:brightness(1.07)}.go:active{border-image:var(--godown)}
 
-header{position:absolute;z-index:3;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:22px clamp(18px,4vw,56px)}
-header img{height:40px;width:auto}
-header nav{display:flex;gap:26px}
-header nav a{color:#1b1a1d;font-weight:650;font-size:17px;text-decoration:none;padding:10px 0}
-header nav a:hover{text-decoration:underline}
-.still header{position:relative;background:#17181b}.still header nav a{color:#f3ecd8}
-.still .walk{height:auto}.still .stage{position:relative;height:calc(100svh - 92px)}
+/* over the film: the name on its flaps and a bank of keys. No bee here, the one in the film is the bee */
+header{position:absolute;z-index:3;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:20px var(--side)}
+.letters,nav{display:flex;border:0 solid;border-image:var(--bank);background:var(--bbank)}
+.letters{gap:calc(1.5*var(--k));padding:calc(7*var(--k)) calc(8*var(--k));font-size:calc(25*var(--k));font-weight:600}.name{text-decoration:none}
+.letters i{width:1.3em;height:1.28em;display:grid;place-items:center;background:url(../package/hall/flap.webp) center/100% 100% no-repeat;color:var(--ink);font-style:normal;line-height:1}.letters i:nth-child(6){width:.72em;background-image:url(../package/hall/flap-blank.webp)}
+nav{gap:calc(6*var(--k));padding:calc(6*var(--k)) calc(7*var(--k))}nav a{min-height:calc(34*var(--k));padding:0 calc(15*var(--k));font-size:calc(15.6*var(--k))}
+.still header{position:relative}.still .walk{height:auto}.still .stage{position:relative;height:calc(100svh - 92px)}
 
 /* the hall: the picture always covers the window, and what lies on the board is placed in the picture's own measure */
 .walk{height:340svh}
@@ -30,50 +39,62 @@ header nav a:hover{text-decoration:underline}
 .tile{position:absolute;left:54%;top:48%;width:10.7%;height:12.6%}
 .ask{position:absolute;left:34.6%;top:33%;width:15%;display:grid;gap:12px;visibility:hidden}
 .ask.on{visibility:visible}
-.ask button{border-color:#f0a73a;color:#ffc56b;min-height:clamp(44px,3.6cqw,60px);font-size:clamp(17px,1.5cqw,24px);box-shadow:0 6px 18px #000a}
-.ask button:hover{background:#f0a73a;color:#17181b}
-.strip{position:relative;z-index:2;background:#17181b;display:flex;align-items:center;gap:18px 24px;padding:18px clamp(18px,4vw,56px);border-top:6px solid #2b2d31;min-height:92px}
-.strip p{margin:0;flex:1;font-size:clamp(17px,1.5vw,21px);line-height:1.35;text-wrap:pretty}
+.ask button{color:#ffd07a;min-height:clamp(44px,3.6cqw,60px);font-size:clamp(17px,1.5cqw,24px)}
+.ask button:hover{border-image:var(--gokey);background:var(--bgo);color:var(--dark);text-shadow:none;filter:none}
+.strip{position:relative;z-index:2;display:flex;align-items:center;gap:18px 24px;padding:18px var(--side);min-height:96px;isolation:isolate}
+.strip::before{content:"";position:absolute;z-index:-1;inset:0 -34px -8px;background:#1b1d21;border:0 solid;border-image:url(../package/hall/rail.webp) 60 72 72 68 fill/30px 36px 36px 34px}
+.strip p{margin:0;flex:1;color:var(--ink);font-size:clamp(17px,1.5vw,21px);line-height:1.35;text-wrap:pretty}
 
-/* headings are rows of flaps */
-.flap{margin:0;font-weight:700;font-size:clamp(28px,4.6vw,68px);line-height:1;display:flex;flex-wrap:wrap;gap:.14em .5em;text-transform:uppercase}
-.flap>span{display:flex;gap:.05em}
-.flap i{font-style:normal;width:.94em;height:1.3em;line-height:1.34em;text-align:center;position:relative;background:linear-gradient(#2a2b30 0 49%,#0b0c0e 49% 51%,#222327 51%);box-shadow:0 .05em .1em #000}
-.flap i::after{content:"";position:absolute;inset:49% 0 auto;height:2%;background:#0b0c0e}
-main>section:not(.walk){padding:clamp(72px,10vw,150px) clamp(18px,4vw,56px) 0}
-.head{display:grid;gap:26px;margin-bottom:clamp(30px,4vw,56px)}
-.head p{margin:0;max-width:46em;font-size:clamp(18px,1.7vw,24px);line-height:1.45;text-wrap:pretty}
+/* headings are rows of flaps on a steel plate */
+main>section:not(.walk){padding:clamp(56px,7vw,110px) var(--side) 0}
+.head{border:0 solid;border-image:var(--plate);background:linear-gradient(#646464 0 0) var(--back);padding:calc(30*var(--k)) calc(36*var(--k)) calc(34*var(--k));display:grid;gap:calc(20*var(--k));margin-bottom:calc(44*var(--k))}
+/* the window falls on the sheet in its own shape: the picture covers it and is cut, never pulled */
+.head,.run .plate{position:relative;isolation:isolate}:is(.head,.run .plate)::before{content:"";position:absolute;z-index:-1;inset:calc(10*var(--k)) calc(5*var(--k)) calc(4*var(--k));background:url(../package/hall/sun.webp) 0 0/cover no-repeat;clip-path:polygon(calc(12*var(--k)) 0,calc(100% - 12*var(--k)) 0,100% calc(12*var(--k)),100% calc(100% - 12*var(--k)),calc(100% - 12*var(--k)) 100%,calc(12*var(--k)) 100%,0 calc(100% - 12*var(--k)),0 calc(12*var(--k)))}.run .head::before{display:none}
+.flap{margin:0;font-weight:700;font-size:clamp(28px,4vw,62px);line-height:1;display:flex;flex-wrap:wrap;gap:.14em .5em;text-transform:uppercase;color:var(--ink)}
+.flap>span{display:flex;gap:.05em}.flap i{font-style:normal;width:1.1em;height:1.24em;display:grid;place-items:center;background:url(../package/hall/flap.webp) center/100% 100% no-repeat}
+.head p{margin:0;max-width:46em;color:var(--ink);font-size:clamp(18px,1.6vw,23px);line-height:1.45;text-wrap:pretty}
 
-pre{margin:0;padding:22px 24px;background:#0e0f11;white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace;color:#d8d1be}
+/* three screens in their cases */
+.uses ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:7fr 4fr;grid-template-rows:auto 1fr;gap:calc(56*var(--k)) calc(44*var(--k))}
+.uses li{position:relative;border:0 solid;border-image:var(--case);background:linear-gradient(#1d1e22 0 0) var(--back);padding:calc(13*var(--k)) calc(13*var(--k)) calc(22*var(--k))}
+.uses li::before{content:"";position:absolute;z-index:-1;left:0;right:0;top:calc(-30*var(--k));height:calc(40*var(--k));background:url(../package/hall/strap.webp) calc(34*var(--k)) 0/calc(24*var(--k)) auto no-repeat,url(../package/hall/strap.webp) calc(100% - 30*var(--k)) 0/calc(24*var(--k)) auto no-repeat}
+.uses ol img{width:100%;height:auto}.uses li:nth-child(2){grid-area:1/2/3/3;align-self:start}
+h3{margin:20px 0 8px;font-size:clamp(21px,2vw,28px);line-height:1.2;color:var(--ink)}.uses li :is(h3,p){padding:0 calc(12*var(--k))}.uses li p{margin:0;max-width:36em}
 
-.film video{width:100%;height:auto;aspect-ratio:16/9;background:#000}
+/* the film plays in the ring of the studio's monitor. It has no crown: there is nothing to write on it */
+.film video{width:calc(100% - 40*var(--k));margin:0 calc(20*var(--k));height:auto;aspect-ratio:16/9;background:#000}
+.film .screen{border:0 solid;border-image:url(../package/hall/visor.webp) 120 180 180 130 fill/calc(60*var(--k)) calc(90*var(--k)) calc(90*var(--k)) calc(65*var(--k))/calc(9.5*var(--k)) calc(44*var(--k)) calc(50.5*var(--k)) calc(16*var(--k));background:linear-gradient(#1c1c1c 0 0) var(--back);padding:calc(21*var(--k)) 0;max-width:calc((100svh - 110px)*1.7);margin:0 auto}
 
-.uses ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:7fr 4fr;grid-template-rows:auto 1fr;gap:clamp(40px,5vw,72px) clamp(24px,3vw,48px)}
-.uses ol img{width:100%;height:auto}
-.uses li:nth-child(2){grid-area:1/2/3/3}
-h3{margin:20px 0 8px;font-size:clamp(21px,2vw,28px);line-height:1.2}
-.uses li p{margin:0;max-width:34em}
-.short{margin:0;padding-left:1.1em;display:grid;gap:8px;max-width:48em}
+/* the start line on its plate */
+.run{position:relative}.run .head{margin-bottom:0;border-image:none;background:none;padding-bottom:calc(20*var(--k))}
+.run .plate{border:0 solid;border-image:var(--plate);background:linear-gradient(#646464 0 0) var(--back);padding-bottom:calc(36*var(--k))}.run .plate>:not(.head){margin-left:calc(36*var(--k));margin-right:calc(36*var(--k))}
+pre{margin:0;padding:20px 24px;border:0 solid;border-image:url(../package/hall/well.webp) 52 60 64 56 fill/26px 30px 32px 28px/8px 12px 14px 10px;background:linear-gradient(#181a1e 0 0) var(--back);white-space:pre-wrap;overflow-wrap:anywhere;font:15px/1.7 ui-monospace,Menlo,Consolas,monospace;color:var(--ink)}
+.run h3{margin-top:44px}.row{display:flex;flex-wrap:wrap;gap:16px 20px;margin:26px 0 0}
+.short{margin:0;padding-left:1.1em;display:grid;gap:8px;max-width:50em;color:var(--ink)}.head a,.plate a:not(.b){color:#ffe0a3}
 
-.run h3{margin-top:56px}
-.row{display:flex;flex-wrap:wrap;gap:16px;margin:22px 0 0}
-footer{margin-top:clamp(80px,10vw,150px);padding:28px clamp(18px,4vw,56px) 40px;border-top:6px solid #2b2d31;font-size:16px;color:#c9c1ae}
-footer p{margin:0;max-width:60em}
-footer summary{width:fit-content;padding:12px 0;color:#f3ecd8;font-weight:650;cursor:pointer}
-footer summary:hover{text-decoration:underline}
+footer{margin-top:clamp(60px,8vw,110px);padding:0 var(--side) 24px;background:url(../package/hall/ground.webp) 50% 100%/max(100%,1440px) 48px no-repeat;font-size:16px;color:var(--ink);display:flex;flex-wrap:wrap;align-items:start;gap:14px 24px}
+footer>*{border:0 solid;border-image:var(--bank);background:var(--bbank);padding:9px 18px 10px;margin:0}footer details p{margin:6px 0 4px;max-width:60em}
+footer summary{width:fit-content;font-weight:650;cursor:pointer}footer summary:hover{text-decoration:underline}
 
 @media (max-aspect-ratio:1/1){
   .set{--r:.4621}
   .walk .set{top:0;transform:translate(calc((100cqw - 100%)*.5),0)}
   .stage{grid-template-rows:1fr;min-height:0}
-  .strip{position:absolute;inset:auto 0 0;flex-wrap:wrap;padding:14px 18px 16px;gap:12px;min-height:0}
+  .strip{position:absolute;inset:auto 0 0;flex-wrap:wrap;padding:16px 18px 16px;gap:12px;min-height:0}
   .strip p{flex:1 1 100%}.strip>.b{display:none}.strip>.go{flex:1;min-height:46px}
   .tile{left:51%;top:50.7%;width:38.4%;height:10%}
   .ask{left:9.5%;top:38%;width:38%}
   .ask button{min-height:48px;font-size:19px}
-  header{padding:16px 18px}header img{height:32px}header nav{gap:20px}header nav a{white-space:nowrap}header nav a[href="#see"]{display:none}
+  header{padding:14px 18px}nav a[href="#see"]{display:none}
 }
 @media (max-width:760px){
-  .uses ol{grid-template-columns:1fr}.uses li:nth-child(2){grid-area:auto}
+  :root{--side:14px}.letters{font-size:clamp(13px,3.9vw,24px);padding:6px}.letters i{width:1.16em;background-size:116% 100%}.letters i:nth-child(6){width:.62em}nav{padding:4px 5px}nav a{min-height:36px;padding:0 10px;font-size:14px}
+  .head{padding:24px 20px 32px;gap:16px}.flap{font-size:clamp(25px,7.6vw,46px)}
+  .uses ol{grid-template-columns:minmax(0,1fr)}.uses li:nth-child(2){grid-area:auto}.uses li :is(h3,p){padding:0 8px}
+  .run .plate>:not(.head){margin-left:20px;margin-right:20px}pre{padding:18px 18px}.row>*{flex:1 1 200px}
+  .film video{width:calc(100% - 34px);margin:0 17px}
 }
+@media (max-width:360px){nav a{padding:0 7px;font-size:13px}.letters{font-size:12.4px;padding:5px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.walk{height:auto}.stage{position:relative}}
+/* a finger needs 44 px */
+@media(max-width:700px){nav a,header>a{min-height:44px}header>a{display:flex;align-items:center}footer summary{line-height:26px;padding:9px 0}}

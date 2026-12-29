@@ -21,6 +21,7 @@ const node = (tag, text, cls) => {
 };
 const states = {asks:'Needs you', stuck:'Stuck', working:'Working', done:'Done', unknown:'Unknown'};
 const needs = t => !!t.question || t.state === 'asks' || t.state === 'stuck';
+const isStuck = t => CCPreviews.kind(t) === 'stuck';
 const latest = t => t.question?.text || t.doing || t.next?.[0] || 'No next step reported';
 const origin = t => 'Platform ' + (t.tool || 'not reported') + '   /   Model ' + (t.model || 'not reported');
 const identity = t => (t.feature ? 'Feature ' + t.feature + '   /   ' : '') + 'Thread ' + (t.title || 'not reported');
@@ -130,8 +131,8 @@ function draw() {
     } else b.append(node('span', [...key][0].toUpperCase(), 'empty-pic'));
     const left = node('span'), blocked = group.filter(needs), was = blocked.filter(t => t.old).length;
     left.append(node('strong', key), node('small', blocked.length ? CCPreviews.waits(blocked.length - was,was) :
-      group.length + (group.length === 1 ? ' thread' : ' threads'), blocked.length ? 'waiting' : ''));
-    b.append(left); b.setAttribute('aria-pressed', String(key === project));
+      group.length + (group.length === 1 ? ' thread' : ' threads'), blocked.length ? 'waiting' + (blocked.every(isStuck) ? ' stuck' : '') : ''));
+    b.append(left); b.title = key; b.setAttribute('aria-pressed', String(key === project));
     b.onclick = () => {
       project = key; thread = selectedFile = ''; draw();
       el('list').querySelector('[aria-pressed=true]').focus({preventScroll:true});
@@ -182,17 +183,17 @@ function draw() {
   }
   showPreview(previews);
   const helpers = t.helpers?.length;
-  el('question').classList.toggle('waiting', needs(t));
+  el('question').classList.toggle('waiting', needs(t)); el('question').classList.toggle('stuck', needs(t) && isStuck(t));
   el('question').replaceChildren(node('span', needs(t) ? CCPreviews.need(t,t.model||undefined) : t.old && t.state !== 'done' ? 'Old' : states[t.state], 'kicker'),
     node('p',latest(t)),node('small', description(t)));
   el('threads').textContent = 'Threads (' + rows.length + ')';
   el('sources').textContent = helpers ? helpers + (helpers === 1 ? ' helper' : ' helpers') : '';
   CCPreviews.swap(el('tasks'),rows.map(row => {
     const b = node('button'), head = node('span', '', 'meta');
-    b.dataset.key = row.id; b.setAttribute('aria-pressed',String(row === t));
-    const feature = node('span');
+    b.dataset.key = row.id; b.setAttribute('aria-pressed',String(row === t)); b.classList.toggle('old',!!row.old);
+    const feature = node('span'), said = CCPreviews.kind(row) === 'asks' ? 'asks' : row.state;      // a question comes first, as on the board
     if (row.feature) feature.append(node('span','Feature','key'),node('span',row.feature));
-    head.append(feature,node('b',row.old ? needs(row) ? CCPreviews.need(row,'It') : row.state === 'done' ? 'Done' : 'Old' : states[row.state],row.state));
+    head.append(feature,node('b',row.old ? needs(row) ? CCPreviews.need(row,'It') : row.state === 'done' ? 'Done' : 'Old' : states[said],said));
     const title = node('span',null,'thread');
     title.append(node('span','Thread','key'),node('strong',row.title || 'not reported'));
     b.append(head,title,node('small',origin(row),'by'),node('small',latest(row)));

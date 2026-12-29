@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-29)
+
+### New look
+
+- The board, threads page, layout studio, stream desk, viewers' window and public page share one new look, with pictures made to match the bee.
+- On a phone, most buttons, filters and stand-alone links outside the board are at least 44 pixels high. Small controls on the board stay small.
+- A thread that is stuck and also asks a question says **Needs you** on every page, as on the board.
+- The README pictures show the new look.
+
+### Faster live board
 
 - The board shows a change as soon as an agent writes it, no longer up to three seconds later. Asking every three seconds stays as the fallback.
 - An older answer no longer covers newer news, and one missed answer no longer marks the board as stopped.
