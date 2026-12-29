@@ -82,7 +82,7 @@ Keep the small terminal or command window open while you use Swarm Cam. Closing 
    - A **Needs you** bar at the top whenever an agent asks a question or stops with an error.
 3. Click any row to pin its preview and details on the right. Click **Overview** for the picture wall: every project and its latest picture.
 4. When a row asks you something, click **Go to it** to read the question, then switch back to Claude Code or Codex to reply. Swarm Cam is read-only and never sends replies for you.
-5. The board refreshes every three seconds while the Swarm Cam window stays open.
+5. The board updates as soon as an agent writes something, while the Swarm Cam window stays open.
 
 ### Helpful options
 
@@ -153,7 +153,7 @@ npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam/releases
 
 1. Check whether the Swarm Cam terminal window was closed or your computer went to sleep.
 2. Start Swarm Cam again using your preferred option in [step 2](#2-start-swarm-cam).
-3. Refresh the Swarm Cam tab in your browser. **You should see:** the board reconnect and resume updating every three seconds.
+3. **You should see:** the open Swarm Cam tab reconnect by itself within a few seconds. If Swarm Cam took another port, use the tab it opened.
 
 ### The port is taken
 

@@ -36,7 +36,7 @@ test('pages and the feed are served', async t => {
   const feed = await s.ask('/live/feed.json');
   assert.equal(feed.headers['cache-control'], 'no-store');
   const data = JSON.parse(feed.text);
-  assert.deepEqual(Object.keys(data), ['live', 'version', 'at', 'sources', 'threads']);
+  assert.deepEqual(Object.keys(data), ['live', 'version', 'at', 'sources', 'threads', 'run', 'rev']);
   assert.equal(data.version, '9.9.9');
   const head = await s.ask('/live/feed.json', { method: 'HEAD' });
   assert.deepEqual([head.code, head.body.length], [200, 0]);

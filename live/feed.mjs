@@ -6,8 +6,10 @@ import { Pictures, Projects } from './pictures.mjs';
 import { sourceNote } from './records.mjs';
 import { MINUTE } from './session.mjs';
 import { clean, remember } from './text.mjs';
+import { Watch } from './watch.mjs';
 
 const MOST = 60, KEEP = 2000;
+const ROUND = 3000, REST = 40;                     // a reading at least this often while a page is open, and a pause between two
 const breathe = () => new Promise(done => setImmediate(done));
 
 // ---- the last gate. Every word of the feed goes through here, whatever brought it, so that a new field cannot pass by.
@@ -23,7 +25,7 @@ export function outgoing(value, key) {
 }
 
 export class Feed {
-  constructor({ version = '0.0.0', readers = null, home, now = Date.now } = {}) {
+  constructor({ version = '0.0.0', readers = null, home, now = Date.now, watch = true, round = ROUND } = {}) {
     this.version = version;
     this.now = now;
     this.readers = readers ?? [new Claude(), new Codex()];
@@ -31,16 +33,86 @@ export class Feed {
     this.pictures = new Pictures();
     this.last = null;
     this.going = null;
+    // Every update has a number, so that a page never puts an older one over a newer one. `run` tells one start from the next.
+    this.run = Date.now();
+    this.rev = 0;
+    this.round = round;
+    this.hints = watch;
+    this.followers = new Set();
+    this.line = null;
   }
 
   /** The feed as text. Pages that ask at the same time share one reading. */
   async json() {
-    if (this.last && Math.abs(this.now() - this.last.at) < KEEP) return this.last.text;
+    return this.current() ?? this.refresh();
+  }
+
+  /** The last reading while it is fresh, or null. */
+  current() { return this.last && Math.abs(this.now() - this.last.at) < KEEP ? this.last.text : null; }
+
+  /** Reads once. There is never more than one reading at a time, whoever asks. */
+  refresh() {
     this.going ??= this.read().then(feed => {
-      this.last = { at: this.now(), text: JSON.stringify(feed) };
-      return this.last.text;
+      const words = JSON.stringify([feed.sources, feed.threads]), news = words !== this.last?.words;
+      if (news) this.rev++;
+      const text = JSON.stringify({ ...feed, run: this.run, rev: this.rev });
+      this.last = { at: this.now(), text, words };
+      if (news) this.tell(text);
+      return text;
     }).finally(() => { this.going = null; });
     return this.going;
+  }
+
+  /** Says which update is the newest, so that a page that missed one can tell. */
+  sign() { return JSON.stringify({ run: this.run, rev: this.rev }); }
+
+  tell(text, still = false) { for (const f of this.followers) f(text, still); }
+
+  /** Calls each(text) for every change from now on, and each(sign, true) as a sign of life. Returns the way to end it. */
+  follow(each) {
+    this.followers.add(each);
+    this.line ??= this.begin();
+    return () => {
+      this.followers.delete(each);
+      if (!this.followers.size) { this.line?.end(); this.line = null; }
+    };
+  }
+
+  /** While somebody watches: read when a file changes, and every few seconds in any case. */
+  begin() {
+    let dirty = false, busy = false, ended = false, wait = null, free = null;
+    const watch = this.hints ? new Watch(() => this.readers.flatMap(r => r.places?.() ?? []), file => {
+      if (file) for (const r of this.readers) r.touch?.(file);
+      dirty = true;
+      go();
+    }) : null;
+    const go = async () => {
+      if (busy || wait || ended) return;
+      busy = true;
+      while (dirty && !ended) {
+        // A reading that began before the change may have missed it, so that one is let through first.
+        await this.going?.catch(() => {});
+        if (ended) break;
+        dirty = false;
+        const from = performance.now();
+        try { await this.refresh(); } catch { /* the next round tries again */ }
+        if (ended) break;
+        // Many busy agents must not keep the computer busy: rest four times as long as the reading took.
+        const rest = Math.max(REST, 4 * (performance.now() - from));
+        await new Promise(done => { free = done; wait = setTimeout(done, rest); wait.unref(); });
+        wait = null;
+      }
+      busy = false;
+    };
+    const round = async () => {
+      watch?.tend();
+      try { await (this.going ?? this.refresh()); if (!ended) this.tell(this.sign(), true); } catch { /* no sign of life: the page asks by itself */ }
+    };
+    const timer = setInterval(round, this.round);
+    timer.unref();
+    // Linux watches known folders only, and the first reading is what finds them. So they are attached right after it.
+    round().then(() => { if (!ended) watch?.tend(); });
+    return { watch, end: () => { ended = true; clearInterval(timer); clearTimeout(wait); free?.(); watch?.close(); } };
   }
 
   async read() {

@@ -10,12 +10,20 @@ export class Records {
     Object.assign(this, { root, depth, wanted, dirs: new Map(), files: new Map(), full: -Infinity });
   }
 
+  /** The folders known so far, the one that changed last first. */
+  folders() { return [...this.dirs].sort((a, b) => b[1].mtime - a[1].mtime).map(d => d[0]).filter(d => d !== this.root); }
+
+  /** This file changed just now: look at it in the next reading, however old it was. */
+  touch(file) { this.files.delete(file); }
+
   /** Throws when the root itself cannot be read. Returns [{ file, st }], newest first. */
   recent(now, since) {
     fs.readdirSync(this.root);
     const all = now - this.full >= FULL || now < this.full;
     const paths = [];
+    this.met = new Set();
     this.walk(this.root, this.depth, all, paths);
+    for (const d of this.dirs.keys()) if (!this.met.has(d)) this.dirs.delete(d);
     if (all) this.full = now;
     const seen = new Set(paths);
     for (const p of this.files.keys()) if (!seen.has(p)) this.files.delete(p);
@@ -33,6 +41,7 @@ export class Records {
 
   walk(dir, depth, all, paths) {
     let was = this.dirs.get(dir);
+    this.met.add(dir);
     try {
       const mtime = fs.statSync(dir).mtimeMs;
       if (!was || all || was.mtime !== mtime) {

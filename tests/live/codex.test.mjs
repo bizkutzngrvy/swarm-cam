@@ -86,8 +86,9 @@ test('a name from the list of threads is cleaned as well', async t => {
   const w = world(t), dir = w.project('kite'), names = ['Use password="blue elephant" for testing', 'git push origin TESTBRANCH'];
   const ids = names.map(() => codex(w, dir, [...begin, x.end(n - MIN, 'Ok.')]).id);
   w.file(path.join(w.codex, 'session_index.jsonl'), ids.map((id, i) => JSON.stringify({ id, thread_name: names[i] })).join('\n') + '\n');
+  const started = JSON.parse(fs.readFileSync(path.join(w.codex, 'sessions', '2030', '01', '02', `rollout-2030-01-02T03-04-05-${ids[1]}.jsonl`), 'utf8').split('\n', 1)[0]).payload.timestamp;
   const feed = await w.read();
-  assert.deepEqual(feed.threads.map(x => x.title).sort(), [`Session in kite, ${new Date(n - 60 * MIN).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ')}`, 'Use password=[hidden] for testing']);
+  assert.deepEqual(feed.threads.map(x => x.title).sort(), [`Session in kite, ${new Date(started).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s/g, ' ')}`, 'Use password=[hidden] for testing']);
   assert.ok(!/elephant|TESTBRANCH/.test(JSON.stringify(feed)));
 });
 

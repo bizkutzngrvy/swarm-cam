@@ -103,31 +103,106 @@ window.CCWorkspace = (() => {
         publish();
       }
     });
-    async function poll() {
-      if (request || closed) return;
+    let more = false;
+    /** `anew`: one that is under way was asked too early, so ask once more after it. */
+    async function poll(anew = false) {
+      if (closed) return;
+      if (request) { more ||= anew; return; }
       request = new AbortController();
+      const began = performance.now();
       // Let the first scan finish even if it takes longer than a poll.
       const timer = setTimeout(()=>request.abort(),!data && !failures ? 8500 : 2800);
       try {
         const response = await fetch('/live/feed.json',{cache:'no-store',redirect:'error',
           credentials:'omit',mode:'same-origin',signal:request.signal});
         if (!response.ok) throw Error();
-        data = clean(await response.json());
-        if (stopped) board.reconnect();
-        failures = 0;
-        stopped = false;
+        const raw = await response.json();
+        take(raw,clean(raw),began);
       } catch {
-        failures++;
-        stopped = Boolean(data) || failures >= 3;
+        // The open line spoke while this was under way, so Swarm Cam is there.
+        if (heard <= began && !closed) {
+          failures++;
+          stopped = failures >= (data ? 2 : 3);
+          if (failures === 1) again = setTimeout(poll,1000);
+          publish();
+        }
       } finally {
         clearTimeout(timer);
         request = null;
+        if (more) { more = false; poll(); }
       }
-      publish();
+    }
+
+    // ---- the open line. News comes down it at once. While it is silent, the page asks every 3 seconds.
+    const QUIET = 7000;
+    let heard = -Infinity, number = null, took = -Infinity, line = null, again = null, retry = 0;
+    const past = new Set();      // the starts of Swarm Cam that are over. Nothing late from them counts
+    function alive() {
+      failures = 0;
+      if (!stopped) return false;
+      stopped = false;
+      board.reconnect();
+      return true;
+    }
+    /** Shows a feed unless it is older than what is on the page. `began`: when it was asked for. */
+    function take(raw,next,began) {
+      const counted = Number.isSafeInteger(raw.run) && Number.isSafeInteger(raw.rev);
+      const other = number && counted && raw.run !== number.run;
+      // Asked for before the last news came, an answer cannot tell which start of Swarm Cam is newer.
+      if (counted && past.has(raw.run) || other && began < took) return;
+      if (counted && same(raw) && raw.rev < number.rev) return;      // older than the page: no proof that Swarm Cam is still there
+      const back = alive();
+      const old = number && counted && !other && raw.rev <= number.rev;
+      if (!old) {
+        if (other) past.add(number.run);
+        data = next;
+        number = counted ? {run:raw.run,rev:raw.rev} : null;
+        took = performance.now();
+      }
+      if (!old || back) publish();
+    }
+    const same = raw => number && raw.run === number.run;
+    /** What came down the line. Only what fits the page counts as heard. For anything else the page asks Swarm Cam itself. */
+    function hear(text) {
+      if (closed) return;
+      let raw, next;
+      try { raw = JSON.parse(text); next = raw.threads ? clean(raw) : null; } catch { return; }
+      if (past.has(raw.run) || same(raw) && raw.rev < number.rev) return;
+      if (next ? number && !same(raw) : !same(raw) || raw.rev > number.rev) { heard = -Infinity; poll(true); return; }
+      heard = performance.now();
+      if (next) take(raw,next,heard);
+      else if (alive()) publish();
+    }
+    function quiet() { if (!closed) { heard = -Infinity; poll(true); } }
+    // A browser opens only a few connections to one place. So one page holds the line and passes the news to the others.
+    // Without a way to share, every page asks by itself, as before.
+    let others = null, release = null;
+    try { if (navigator.locks && typeof EventSource === 'function') others = new BroadcastChannel('swarm-cam-line'); } catch { /* asking is enough */ }
+    // A text is news or a sign of life. false says that the line broke.
+    if (others) others.onmessage = event => event.data === false ? quiet() : hear(event.data);
+    function open() {
+      if (closed || line) return;
+      retry = performance.now();
+      try { line = new EventSource('/live/events'); } catch { return; }
+      const pass = event => { hear(event.data); others.postMessage(event.data); };
+      line.onmessage = pass;
+      line.addEventListener('still',pass);
+      line.onerror = () => {
+        if (line?.readyState === 2) line = null;       // refused. Asked again later, below
+        quiet();
+        others.postMessage(false);
+      };
     }
     poll();
-    const loop = setInterval(poll,3000);
-    return {stop() {closed=true; clearInterval(loop); request?.abort(); board.stop();}};
+    if (others) navigator.locks.request('swarm-cam-line',()=>closed ? null : new Promise(done=>{ release = done; open(); })).catch(()=>{});
+    const check = () => { if (performance.now()-heard > QUIET) poll(); };
+    const loop = setInterval(()=>{
+      check();
+      if (release && !line && performance.now()-retry > 15000) open();
+    },3000);
+    // A tab that slept looks again as soon as it is seen.
+    document.addEventListener('visibilitychange',check);
+    return {stop() {closed=true; clearInterval(loop); clearTimeout(again); document.removeEventListener('visibilitychange',check); request?.abort(); line?.close(); others?.close(); release?.(); board.stop();}};
   }
   return {live,local,mine,start};
 })();

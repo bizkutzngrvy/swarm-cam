@@ -202,6 +202,15 @@ export class Codex {
     this.titles = new Map();
   }
 
+  /** Where a change can be seen the moment it happens. */
+  places() {
+    return [
+      { dir: this.records.root, deep: true, wanted: n => n.endsWith('.jsonl'), folders: () => this.records.folders() },
+      { dir: this.folder, deep: false, wanted: n => n === 'session_index.jsonl' },
+    ];
+  }
+  touch(file) { this.records.touch(file); }
+
   /** Codex keeps the names of its threads in one growing list. The last line for a thread wins. */
   readTitles() {
     try {
