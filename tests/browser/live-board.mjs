@@ -124,7 +124,10 @@ try {
   await page.waitForFunction(()=>document.querySelector('#a-todo').textContent==='Keep the garden?');
   await capture('stopped');
   assert.match(await page.innerText('#systems'),/Codex\s+Old/);
-  assert.match(await page.innerText('#systems'),/Claude Code\s+Old/);
+  assert.match(await page.innerText('#systems'),/Claude Code\s+1 waiting \/ Old/);
+  assert.match((await page.locator('.row.old').allInnerTexts()).join(' '),/Asked you/);
+  assert.match(await page.innerText('#rows'),/Ready\?/);
+  assert.doesNotMatch(await page.innerText('#news'),/agents\.js/);
   assert.match(await page.innerText('#systems'),/Other\s+1 waiting/);
   assert.equal(await page.locator('.row.old').count(),2);
   assert.doesNotMatch((await page.locator('.row.old').allInnerTexts()).join(' '),/seen just now/);

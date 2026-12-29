@@ -176,7 +176,7 @@ function frame(item,compact=false) {
 }
 function credit(t) {
   const block=node('span','credit');
-  block.append(node('span','features','Feature  '+(t.feature||unknown)+'   /   Thread  '+nameOf(t)),
+  block.append(node('span','features',(watching && !t.feature ? '' : 'Feature  '+(t.feature||unknown)+'   /   ')+'Thread  '+nameOf(t)),
     node('span','credits','Platform  '+(t.tool||unknown)+'   /   Model  '+(t.model||unknown)));
   if (!sample) block.append(CCPreviews.ageLabel(t));
   return block;
@@ -189,7 +189,7 @@ function labels(t) {
 function askLink(t) {
   const link=node('a','ask');
   link.href=url(t);
-  link.append(node('b','',t.state==='stuck'?'Stuck':(t.model||'Agent')+' needs you'),
+  link.append(node('b','',CCPreviews.need(t,t.model||undefined)),
     node('span','',t.question?.text || t.doing || nameOf(t)),node('span','go','\u2197'));
   link.title='Open thread / '+nameOf(t);
   return link;
@@ -274,10 +274,10 @@ function lanesScene() {
       const link=node('a','job');link.href=url(t);
       const image=preview([t]);
       if (image) link.append(frame(image));
-      link.append(node('strong','',t.project),node('span','features','Feature  '+(t.feature||unknown)),node('span','features','Thread  '+nameOf(t)),
+      link.append(node('strong','',t.project),...(watching && !t.feature ? [] : [node('span','features','Feature  '+(t.feature||unknown))]),node('span','features','Thread  '+nameOf(t)),
         node('span','credits',(byTool?'Model  ':'Platform  ')+(byTool?t.model||unknown:t.tool||unknown)));
       if (!sample) link.append(CCPreviews.ageLabel(t));
-      if (pending(t)) link.append(node('span','flag',t.state==='stuck'?'Stuck':'Needs you'));
+      if (pending(t)) link.append(node('span','flag',t.old?CCPreviews.need(t,'It'):t.state==='stuck'?'Stuck':'Needs you'));
       lane.append(link);
     }
     scene.append(lane);
@@ -306,7 +306,7 @@ function draw() {
   el('columns').title='Change columns and switch to Project wall';
   const waiting=rows.filter(pending).length;
   const count=(n,label)=>n+' '+label+(n===1?'':'s');
-  el('count').textContent=count(projects.size,'project')+'   /   '+count(rows.length,'thread')+'   /   '+count(waiting,'thread')+' waiting';
+  el('count').textContent=count(projects.size,'project')+'   /   '+count(rows.length,'thread')+'   /   '+count(waiting,'thread')+(waiting && rows.filter(pending).every(t=>t.old) ? ' waited' : ' waiting');
   if (!projects.has(active)) active=projects.keys().next().value;
   const focused=document.activeElement;
   const selectIndex=[...scene.querySelectorAll('select')].indexOf(focused);

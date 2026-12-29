@@ -103,9 +103,9 @@ function channel(name, tasks) {
   if (context) frame.append(part('ins',context));
   const title = part('span',null,'caption');
   title.append(part('strong',name));
-  if (owner.old) title.append(part('span','Old report','state'));
-  else if (waitingRows.length > 1) title.append(part('span',waitingRows.length+' waiting','state'));
-  else if (ask) title.append(part('span',ask.state === 'stuck' ? 'Blocked' : (ask.model ? ask.model + ' needs you' : 'Needs you'),'state'));
+  if (owner.old && !ask) title.append(part('span','Last known','state'));
+  else if (waitingRows.length > 1) title.append(part('span',waitingRows.length+(waitingRows.every(t=>t.old) ? ' waited' : ' waiting'),'state'));
+  else if (ask) title.append(part('span',ask.old ? CCPreviews.need(ask,ask.model||undefined) : ask.state === 'stuck' ? 'Blocked' : (ask.model ? ask.model + ' needs you' : 'Needs you'),'state'));
   else title.append(part('span',count(tasks.length,'thread'),'total'));
   const details = part('span',null,'facts');
   if (owner.feature) details.append(fact('Feature',owner.feature));
@@ -126,7 +126,7 @@ function channel(name, tasks) {
   link.append(frame,title,details);
   link.title = (source ? 'Preview by ' : 'Report by ') + (owner.model || 'unreported model') +
     ' on ' + (owner.tool || 'unreported platform') + ' / ' + (owner.title || 'untitled thread') +
-    (ask ? '\n' + (ask.model || 'Agent') + ' needs you in ' + (ask.title || 'a separate thread') +
+    (ask ? '\n' + (ask.model || 'Agent') + (ask.old ? ' asked you in ' : ' needs you in ') + (ask.title || 'a separate thread') +
     ' - ' + (ask.question?.text || ask.doing || ask.title) : '');
   return link;
 }

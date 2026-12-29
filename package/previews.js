@@ -53,26 +53,42 @@ window.CCPreviews = (() => {
     return files.reduce((best,file) => !best || time(file) >= time(best) ? file : best, null);
   }
   // Update age labels without restarting the clips or moving keyboard focus.
-  function elapsed(value) {
+  // One rule on every page. Only work that should move goes stale, after the 20 minutes that the board uses for a stall.
+  const STALE = 20;
+  const kind = t => t.question || t.state === 'asks' ? 'asks' : ['stuck','done'].includes(t.state) ? t.state : 'other';
+  // A wait began before the last sign of life by the minutes that the report counts.
+  const from = t => t.seen_at && kind(t)==='asks' && !t.old && Number.isFinite(t.question?.since_min ?? t.since_min) ?
+    new Date(Date.parse(t.seen_at)-(t.question?.since_min ?? t.since_min)*60000).toISOString() : t.seen_at||'';
+  /** What a thread that needs a person is called: now, or after Swarm Cam stopped. */
+  function need(t,name='Agent') {
+    const stuck=!t.question && t.state==='stuck';
+    return t.old ? stuck ? 'Was stuck' : name+' asked you' : stuck ? 'Stuck' : name+' needs you';
+  }
+  function elapsed(value,kind='other') {
     const minutes=Math.floor((Date.now()-Date.parse(value))/60000);
     if (!Number.isFinite(minutes)) return 'Time unknown';
     if (minutes<0) return 'Check timestamp';
-    if (minutes<1) return 'Just updated';
-    return (minutes>=5?'Stale / ':'Updated ')+minutes+' min ago';
+    if (minutes<1) return kind==='old' ? 'Last seen just now' : 'Just updated';
+    const time=minutes<120 ? minutes+' min' : Math.floor(minutes/60)+' h';
+    if (kind==='old') return 'Last seen '+time+' ago';
+    if (kind==='asks') return 'Waiting '+time;
+    if (kind==='stuck') return 'Stopped '+time+' ago';
+    if (kind==='done') return 'Finished '+time+' ago';
+    return (minutes>=STALE?'Stale / ':'Updated ')+time+' ago';
   }
   function ageLabel(t) {
     const label=document.createElement('span');
-    if (t.old) { label.className='report-age'; label.textContent='Old report'; return label; }
-    label.dataset.reportTime=t.seen_at||'';
+    label.dataset.reportTime=from(t);
+    label.dataset.reportKind=t.old ? 'old' : kind(t);
     label.className='report-age';
-    label.textContent=elapsed(label.dataset.reportTime);
+    label.textContent=elapsed(label.dataset.reportTime,label.dataset.reportKind);
     return label;
   }
   setInterval(()=>{
     for (const label of document.querySelectorAll('[data-report-time]')) {
-      const value=elapsed(label.dataset.reportTime);
+      const value=elapsed(label.dataset.reportTime,label.dataset.reportKind);
       if (label.textContent!==value) label.textContent=value;
     }
   },15000);
-  return {media,latest,ageLabel,load,loadWithRetry,livePath};
+  return {media,latest,ageLabel,elapsed,kind,from,need,load,loadWithRetry,livePath};
 })();

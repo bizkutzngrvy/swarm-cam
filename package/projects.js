@@ -28,12 +28,10 @@ const description = t => [identity(t),origin(t),age(t)].join('   /   ');
 const {media, latest: newestPreview} = CCPreviews;
 function age(t) {
   if (sample) return 'Example report';
-  if (t.old) return 'Old report';
   if (!t.seen_at) return 'Update time unknown';
   const seconds = Math.floor((Date.now() - Date.parse(t.seen_at)) / 1000);
-  if (seconds < 0) return 'Check timestamp';
-  if (seconds < 60) return 'Updated ' + seconds + 's ago';
-  return (seconds >= 300 ? 'Stale / ' : 'Updated ') + Math.floor(seconds / 60) + ' min ago';
+  if (!t.old && CCPreviews.kind(t) === 'other' && seconds >= 0 && seconds < 60) return 'Updated ' + seconds + 's ago';
+  return CCPreviews.elapsed(CCPreviews.from(t),t.old ? 'old' : CCPreviews.kind(t));
 }
 let reports = [], events = [], original = [], step = 0, project = '', thread = '', only = false;
 let selectedFile = '', signature = '';
@@ -109,7 +107,7 @@ function draw() {
   el('needs').setAttribute('aria-pressed', String(only));
   const pending = matching.filter(needs).length;
   el('needs').classList.toggle('pending', pending > 0);
-  el('needs').textContent = 'Needs me (' + pending + ')';
+  el('needs').textContent = (pending && matching.filter(needs).every(t=>t.old) ? 'Needed me (' : 'Needs me (') + pending + ')';
   el('count').textContent = groups.size + (groups.size === 1 ? ' project' : ' projects');
   const sum = [...groups.values()].flat().length;
   el('total').textContent = sum + (sum === 1 ? ' thread' : ' threads');
@@ -131,7 +129,7 @@ function draw() {
       CCPreviews.load(pic,still.src); b.append(pic);
     } else b.append(node('span', [...key][0].toUpperCase(), 'empty-pic'));
     const left = node('span'), blocked = group.filter(needs).length;
-    left.append(node('strong', key), node('small', blocked ? blocked + ' waiting' :
+    left.append(node('strong', key), node('small', blocked ? blocked + (group.every(t=>t.old) ? ' waited' : ' waiting') :
       group.length + (group.length === 1 ? ' thread' : ' threads'), blocked ? 'waiting' : ''));
     b.append(left); b.setAttribute('aria-pressed', String(key === project));
     b.onclick = () => {
@@ -183,7 +181,7 @@ function draw() {
   showPreview(previews);
   const helpers = t.helpers?.length;
   el('question').classList.toggle('waiting', needs(t));
-  el('question').replaceChildren(node('span', needs(t) && t.model ? t.model + ' needs you' : t.old ? 'Old' : states[t.state], 'kicker'),
+  el('question').replaceChildren(node('span', needs(t) ? CCPreviews.need(t,t.model||undefined) : t.old && t.state !== 'done' ? 'Old' : states[t.state], 'kicker'),
     node('p',latest(t)),node('small', description(t)));
   el('threads').textContent = 'Threads (' + rows.length + ')';
   el('sources').textContent = helpers ? helpers + (helpers === 1 ? ' helper' : ' helpers') : '';
@@ -193,7 +191,7 @@ function draw() {
     b.setAttribute('aria-pressed',String(row === t));
     const feature = node('span');
     if (row.feature) feature.append(node('span','Feature','key'),node('span',row.feature));
-    head.append(feature,node('b',row.old ? 'Old' : states[row.state],row.state));
+    head.append(feature,node('b',row.old ? needs(row) ? CCPreviews.need(row,'It') : row.state === 'done' ? 'Done' : 'Old' : states[row.state],row.state));
     const title = node('span',null,'thread');
     title.append(node('span','Thread','key'),node('strong',row.title || 'not reported'));
     b.append(head,title,node('small',origin(row),'by'),node('small',latest(row)));

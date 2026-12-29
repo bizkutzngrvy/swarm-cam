@@ -56,8 +56,12 @@ window.CCWorkspace = (() => {
   function start(options) {
     if (!live) return CCReader.start(options);
     const status = document.getElementById('detection');
-    let data, failures = 0, manual = [], stopped = false, closed = false, request, lastMessage;
+    let data, failures = 0, manual = [], notes = [], stopped = false, closed = false, request, lastMessage;
+    // With Swarm Cam gone no file can be read. The status line says so once, so the file names add nothing.
+    const unread = /^(?:board\/agents\.js: |Cannot read manual reports)/;
+    const tell = () => options.onproblem?.(stopped ? notes.filter(n=>!unread.test(n)) : notes);
     document.body.classList.add('watching');
+    let said = false;
     function publish() {
       if (closed) return;
       const message = summary(data,stopped);
@@ -87,17 +91,21 @@ window.CCWorkspace = (() => {
           status.append(links);
         }
       }
+      const gone = stopped && notes.some(n=>unread.test(n)), last = t=>({...t,old:true,helpers:null,
+        ...(t.question || ['asks','stuck','done'].includes(t.state) ? {} : {state:'unknown',since_min:null})});
       const threads = (data?.threads || []).map(t=>stopped ?
-        {...t,old:true,state:'unknown',question:null,helpers:null,since_min:null} : t).concat(manual);
+        // What waited, stopped or ended is still the last thing known. Who works now is not.
+        last(t) : t).concat(gone ? manual.map(last) : manual);
       status.dataset.state = stopped ? 'stopped' : !data ? 'looking' :
         data.sources.some(s=>s.state==='error') ? 'error' : !data.threads.length ? 'empty' : 'found';
       document.body.classList.toggle('no-sessions',!threads.length);
+      if (stopped !== said) { said = stopped; tell(); }
       options.onfeed({threads,sample:false,events:[],stopped});
     }
     publish();
     // Keep the manual frame sandboxed. Its failure never clears the live feed.
     const board = CCReader.start({source:'board',refresh:3,
-      onproblem: options.onproblem,
+      onproblem(list) { notes = list; tell(); if (stopped) publish(); },
       onfeed(feed) {
         manual = feed.threads.map(t=>({...t,id:'manual/'+t.id}));
         publish();

@@ -55,6 +55,8 @@ const seenWord = t => { const a = age(t); return a === null ? 'time not known' :
 const since = (t, min) => min === null || min < 0 ? null : min * 60 + (t.seen !== null ? Math.max(0, age(t)) : 0);      // minutes counted when the report was written
 const kind = t => t.question || t.state === 'asks' ? 'asks' : t.state === 'stuck' ? 'stuck' : t.state === 'working' ? late(t) ? 'stall' : unverified(t) ? 'unknown' : 'works' : t.state;
 const WORD = {asks: 'Asks you', stuck: 'Stuck', stall: 'Working', works: 'Working', done: 'Done', unknown: 'Unknown'};
+// after Swarm Cam stopped, the last thing known
+const LAST = {asks: 'Asked you', stuck: 'Was stuck', done: 'Done'};
 const helping = t => (t.helpers || []).filter(h => h.state === 'working');
 // at work, as told by a report under 20 minutes old. An older one no longer says who works now
 const atWork = t => unverified(t) || t.state === 'done' ? [] : [...(t.state === 'working' && !t.question ? [{lead: true, tool: t.tool}] : []), ...helping(t).map(h => ({lead: false, tool: h.tool}))];
@@ -136,7 +138,7 @@ function top() {
   hint($('total'), 'Main agents and helpers whose last report says they are at work and is under 20 minutes old');
   put($('leads'), onlyOld ? 'Waiting to reconnect' : !feed ? 'Not known yet' : blind ? 'Not known' : many(leads, 'main agent') + ' at work');
   hint($('leads'), blind ? '' : many(leads, 'main agent') + ' and ' + many(work.length - leads, 'helper') + ' at work');
-  for (const [go, word] of [['asks', n => n === 1 ? 'asks you' : 'ask you'], ['stuck', () => 'stuck'], ['stall', n => n === 1 ? 'stall' : 'stalls']]) {
+  for (const [go, word] of [['asks', n => onlyOld ? 'asked you' : n === 1 ? 'asks you' : 'ask you'], ['stuck', n => !onlyOld ? 'stuck' : n === 1 ? 'was stuck' : 'were stuck'], ['stall', n => n === 1 ? 'stall' : 'stalls']]) {
     const b = $('counts').querySelector('[data-go=' + go + ']'), n = l.filter(t => kind(t) === go).length; put(b, n + ' ' + word(n)); b.hidden = !n; }
   put($('n-live'), blind ? '?' : l.length); put($('n-done'), blind ? '?' : done().length); put($('n-threads'), blind ? '? threads' : many((view === 'live' ? l : done()).length, 'thread'));
   put($('tab-live').firstChild, onlyOld ? 'Last seen ' : feed?.stopped ? 'Open ' : 'Live ');
@@ -146,12 +148,12 @@ function top() {
 }
 let tiles = '';
 function systems(work) {      // one tile for each tool that the reports name. Both names of ChatGPT stand in one tile
-  const m = new Map(), tile = tool => { const key = tool === null ? '' : 'tool ' + tool.toLowerCase(); if (!m.has(key)) m.set(key, {tool, n: 0, all: 0, dark: 0, old: 0, waiting: 0, finished: 0}); return m.get(key); };
-  for (const t of threads) { const lead = tile(t.tool); lead.all++; if (t.old) lead.old++; if (kind(t) === 'asks') lead.waiting++; if (kind(t) === 'done') lead.finished++; if (t.state === 'unknown' || t.state !== 'done' && unverified(t)) lead.dark++; for (const h of t.helpers || []) { const x = tile(h.tool); x.all++; if (h.state === 'unknown' || h.state === 'working' && unverified(t)) x.dark++; } }
+  const m = new Map(), tile = tool => { const key = tool === null ? '' : 'tool ' + tool.toLowerCase(); if (!m.has(key)) m.set(key, {tool, n: 0, all: 0, dark: 0, old: 0, waiting: 0, stuck: 0, finished: 0}); return m.get(key); };
+  for (const t of threads) { const lead = tile(t.tool); lead.all++; if (t.old) lead.old++; if (kind(t) === 'asks') lead.waiting++; if (kind(t) === 'stuck') lead.stuck++; if (kind(t) === 'done') lead.finished++; if (t.state === 'unknown' || t.state !== 'done' && unverified(t)) lead.dark++; for (const h of t.helpers || []) { const x = tile(h.tool); x.all++; if (h.state === 'unknown' || h.state === 'working' && unverified(t)) x.dark++; } }
   for (const w of work) tile(w.tool).n++;
   let l = [...m.values()].sort((a, b) => (a.tool === null) - (b.tool === null) || b.n - a.n || b.all - a.all || a.tool.localeCompare(b.tool));
   const room = innerWidth >= 2800 ? 6 : innerWidth >= 1700 ? 5 : 4;
-  if (l.length > room) { const rest = l.slice(room - 1); l = l.slice(0, room - 1); l.push({more: rest, old: rest.reduce((s,x)=>s+x.old,0), waiting: rest.reduce((s,x)=>s+x.waiting,0), n: rest.reduce((s, x) => s + x.n, 0), dark: rest.reduce((s, x) => s + x.dark, 0)}); }
+  if (l.length > room) { const rest = l.slice(room - 1); l = l.slice(0, room - 1); l.push({more: rest, old: rest.reduce((s,x)=>s+x.old,0), waiting: rest.reduce((s,x)=>s+x.waiting,0), stuck: rest.reduce((s,x)=>s+x.stuck,0), finished: rest.reduce((s,x)=>s+x.finished,0), n: rest.reduce((s, x) => s + x.n, 0), dark: rest.reduce((s, x) => s + x.dark, 0)}); }
   const cells = l.map(x => ({x, name: x.more ? x.more.length + ' more tools' : x.tool ?? 'Tool not told', n: !x.n && x.dark ? '?' : String(x.n) + (x.dark ? '+' : ''), wide: Math.round(100 * x.n / Math.max(1, work.length)),
     say: x.more ? x.more.map(y => (y.tool ?? 'Tool not told') + ' ' + (!y.n && y.dark ? '?' : y.n + (y.dark ? '+' : ''))).join(', ') : 'Main agents and helpers at work' + (x.dark ? '. Some reports are old or do not tell, so there may be more' : '')}));
   if (watching) {
@@ -160,6 +162,7 @@ function systems(work) {      // one tile for each tool that the reports name. B
       const parts = [];
       if (x.n) parts.push(x.n + ' working');
       if (x.waiting) parts.push(x.waiting + ' waiting');
+      if (x.stuck) parts.push(x.stuck + ' stuck');
       if (x.finished && !parts.length) parts.push(x.finished + ' done');
       if (x.old) parts.push('Old');
       cell.n = parts.join(' / ') || 'Idle';
@@ -175,15 +178,16 @@ const alertKey = t => t.id + ' ' + kind(t) + ' ' + (t.question?.text || '');
 let told = '';
 function alertBar() {
   const waits = t => { const s = since(t, t.question ? t.question.since ?? t.since : t.since); return s === null ? Infinity : s; };
-  const l = threads.filter(t => ['asks', 'stuck'].includes(kind(t))).sort((a, b) => seen.has(alertKey(a)) - seen.has(alertKey(b)) || RANK[kind(a)] - RANK[kind(b)] || (waits(a) === waits(b) ? 0 : waits(a) - waits(b)));
+  const l = threads.filter(t => ['asks', 'stuck'].includes(kind(t))).sort((a, b) => a.old - b.old || seen.has(alertKey(a)) - seen.has(alertKey(b)) || RANK[kind(a)] - RANK[kind(b)] || (waits(a) === waits(b) ? 0 : waits(a) - waits(b)));
   const t = l[0], box = $('alert'); box.hidden = !t; if (!t) { told = ''; put($('tell'), ''); return; }
   const w = waits(t), key = alertKey(t), asks = kind(t) === 'asks'; box.classList.toggle('seen', seen.has(key)); box.dataset.id = t.id;
-  put($('a-more'), l.length > 1 ? '+' + (l.length - 1) + ' more' : ''); put($('a-name'), t.name); put($('a-when'), (asks ? 'asked you' : 'is stuck') + (w === Infinity ? '' : asks ? ' ' + ago(w) : ', ' + span(w))); put($('a-todo'), todo(t));
+  put($('a-more'), l.length > 1 ? '+' + (l.length - 1) + ' more' : ''); put($('a-word'), t.old ? 'Last known' : 'Needs you now'); put($('a-name'), t.name); put($('a-when'), (asks ? 'asked you' : t.old ? 'was stuck' : 'is stuck') + (w === Infinity ? '' : asks ? ' ' + ago(w) : ', ' + span(w))); put($('a-todo'), todo(t));
   $('answer-where').hidden = !asks;
   const o = t.question?.options || [], sig = JSON.stringify(o); if ($('a-options').dataset.sig !== sig) { $('a-options').dataset.sig = sig; $('a-options').replaceChildren(...o.map(x => el('span', 'opt', x))); }
   hint($('a-seen'), 'Quiets the alert. Answer in the original conversation.');
   $('a-seen').hidden = seen.has(key);
-  if (told !== key) { told = key; put($('tell'), 'Needs you now. ' + t.name + '. ' + todo(t)); }
+  const say = t.old ? 'Last known' : 'Needs you now'; if (box.getAttribute('aria-label') !== say) box.setAttribute('aria-label', say);
+  if (told !== key + t.old) { told = key + t.old; put($('tell'), (t.old ? 'Last known: ' : 'Needs you now. ') + t.name + '. ' + todo(t)); }
 }
 
 /* ---- the rows ---- */
@@ -222,10 +226,10 @@ function fill(r, t) {
   // how many helpers: null means the report does not tell. Zero is only shown when it says none
   put(r.n, t.helpers === null || unverified(t) && h.length ? watching ? '' : '?' : h.length); const total = t.helpers?.length; if (r.of !== total) { r.of = total; r.more.replaceChildren(...(total ? [document.createTextNode('/ ' + total), el('i', '', ' in all')] : [])); }
   r.agents.classList.toggle('zero', t.helpers !== null && !h.length); hint(r.agents, t.helpers === null ? 'The report does not tell of helpers' : many(h.length, 'helper') + ' at work in the last report, ' + total + ' in all');
-  put(r.strong, t.old ? 'Old' : WORD[k]); const s = since(t, t.question ? t.question.since ?? t.since : t.since);
+  put(r.strong, t.old ? k === 'unknown' ? 'Old' : LAST[k] : WORD[k]); const s = since(t, t.question ? t.question.since ?? t.since : t.since);
   put(r.small, t.old || k === 'stall' ? '' : k === 'unknown' ? 'seen ' + seenWord(t) : s === null ? age(t) === null ? '' : 'seen ' + seenWord(t) : k === 'asks' ? ago(s) : 'for ' + span(s)); r.stall.hidden = k !== 'stall'; if (k === 'stall') { put(r.stall, 'Stall, ' + span(age(t))); hint(r.stall, 'It says Working, but no report came for ' + span(age(t)) + '. The rule: 20 minutes'); }
   const tools = [...new Set(atWork(t).map(w => w.tool))], use = JSON.stringify(tools); if (r.use !== use) { r.use = use; r.using.replaceChildren(...tools.slice(0, 3).map(mark)); hint(r.using, tools.length ? 'At work now: ' + tools.map(x => x ?? 'tool not told').join(', ') : ''); }
-  const label = say([t.name, t.project || 'no project', t.tool || 'tool not told', t.old ? 'Old' : WORD[k], doing].filter(Boolean).join(', ')); if (r.label.getAttribute('aria-label') !== label) r.label.setAttribute('aria-label', label);
+  const label = say([t.name, t.project || 'no project', t.tool || 'tool not told', t.old ? k === 'unknown' ? 'Old' : LAST[k] : WORD[k], doing].filter(Boolean).join(', ')); if (r.label.getAttribute('aria-label') !== label) r.label.setAttribute('aria-label', label);
 }
 function settle(box, want) {      // moves only what stands in the wrong place, so a pressed button and the keyboard keep theirs
   const had = document.activeElement; for (const e of [...box.children]) if (!want.includes(e)) e.remove();

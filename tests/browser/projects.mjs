@@ -212,7 +212,7 @@ try {
   }
   set('board/agents.js','CC.agents('+JSON.stringify(ids)+');');
   await count(100);
-  assert.match(await p.locator('#question').innerText(),/Stale/);
+  assert.match(await p.locator('#question').innerText(),/Waiting 10 min/);
   await p.locator('#needs').click();await count(10);
   await p.locator('#all').click();await p.locator('#models').selectOption('Model 4');await count(20);
   await p.locator('#search').fill('Project 99');await count(1);
