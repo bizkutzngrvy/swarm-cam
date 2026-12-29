@@ -1,0 +1,5 @@
+/* What swarm.css asks for, in the tones of the hall board. Loaded before it; hall.css, loaded after it, holds the look. */
+:root{--gold:#ffbf49;--ink:#fff6da;--soft:#e0e1e3;--muted:#c8ccd2;--rule:#0a0b0d;--ask:#ffc04d;--stuck:#ff9d76;--stall:#fff6da;--work:#96e4ef;--rest:#c8cbd1;--watch:#ffc04d;--high:#ff9d76;--sea:#96e4ef;
+ --aside:26.5vw;--u:1;--top:88px;--hd:52px;--pad:14px;--read:15px;--row:52px;--gap:0px;--rgap:2px;--cols:minmax(0,37.4fr) minmax(0,10.7fr) minmax(0,17.5fr) minmax(0,10.6fr) minmax(0,7.8fr) minmax(0,16fr);
+ --edge-t:transparent;--edge-l:transparent;--edge-b:transparent;--in:0 0 #0000;--d1:0 0 #0000;--d2:0 0 #0000;--d3:0 0 #0000;
+ accent-color:var(--gold);scrollbar-color:#6f747b #14161a;scrollbar-width:thin}

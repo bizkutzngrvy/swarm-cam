@@ -57,6 +57,26 @@ def jpeg(extra=b'', scan=b'\x3f', after=b''):
             + seg(0xDA, b'\x01\x01\x00\x00\x3f\x00') + scan + b'\xff\xd9' + after)
 
 
+VP8 = b'\x10\x00\x00\x9d\x01\x2a\x08\x00\x08\x00'  # the start every lossy WebP picture has
+
+
+def riff_chunk(name, body, pad=b'\0'):
+    return name + len(body).to_bytes(4, 'little') + body + pad * (len(body) % 2)
+
+
+def riff(body):
+    return b'RIFF' + (len(body) + 4).to_bytes(4, 'little') + b'WEBP' + body
+
+
+def vp8x(flags):
+    return riff_chunk(b'VP8X', bytes([flags]) + b'\0' * 3 + b'\x07\0\0' * 2)
+
+
+def still(kind=b'VP8 ', head=b'', body=None, tail=b''):
+    """A still WebP as the gate sees it: an optional header, then one picture."""
+    return riff(head + riff_chunk(kind, body or (VP8 if kind == b'VP8 ' else b'\x2f\x07\0\0')) + tail)
+
+
 def exif(entries):
     """APP1 EXIF, big-endian TIFF. entries: (tag, type, count, 4-byte value) in IFD0, plus a GPS IFD."""
     gps_at = 8 + 2 + 12 * (len(entries) + 1) + 4
@@ -267,6 +287,49 @@ class Pictures(MediaCase):
             edited = clip[:4] + len(clip).to_bytes(4, 'little') + clip[8:] + extra + bytes(4)
             self.assertTrue(S.media_messages('media/hero.webp', len(edited), lambda: edited, self.mrules))
         self.assertTrue(S.media_messages('media/hero.webp', len(clip), lambda: clip[:-1], self.mrules))
+
+    def look(self, data, rel='package/hall/part.webp'):
+        return S.media_messages(rel, len(data), lambda: data, self.mrules)
+
+    def test_the_look_folder_takes_only_still_webp(self):
+        for data in (still(), still(b'VP8L'), still(head=vp8x(0)), still(b'VP8L', head=vp8x(0x10)),
+                     still(head=vp8x(0x10) + riff_chunk(b'ALPH', b'\x00\x01'))):
+            self.assertEqual(self.look(data), [])
+        parts = sorted((ROOT / 'package/hall').glob('*.webp'))
+        self.assertTrue(parts)
+        for f in parts:
+            with self.subTest(f.name):
+                self.assertEqual(self.look(f.read_bytes(), 'package/hall/' + f.name), [])
+
+    def test_still_webp_anywhere_else_is_refused(self):
+        for rel in ('package/x.webp', 'package/hall/sub/x.webp', 'package/hall2/x.webp', 'hall/x.webp',
+                    'media/x.webp', FOLDER + '/x.webp', 'package/hall/../x.webp', 'package/hall/x.png',
+                    'package/hall/x.jpg', 'package/hall/x.gif', 'package/hall/x.mp4', 'package/hall/x.webp.zip'):
+            with self.subTest(rel):
+                self.assertIsNotNone(S.media_place(rel))
+                self.assertTrue(S.media_messages(rel, 10, lambda: self.fail('read a refused file'), self.mrules))
+
+    def test_look_pictures_with_anything_hidden_are_refused(self):
+        clean = still()
+        moving = (ROOT / 'media/hero.webp').read_bytes()
+        bad = {name.decode().strip(): still(tail=riff_chunk(name, b'hidden')) for name in (b'EXIF', b'ICCP', b'XMP ', b'JUNK')}
+        bad.update({'announced EXIF': still(head=vp8x(0x08)), 'announced animation': still(head=vp8x(0x02)),
+                    'data after the end': clean + b'hidden', 'cut short': clean[:-1], 'moving picture': moving,
+                    'two pictures': still(tail=riff_chunk(b'VP8 ', VP8)), 'no picture': riff(vp8x(0)), 'empty': b'',
+                    'padding not zero': still(head=vp8x(0x10) + riff_chunk(b'ALPH', b'\x00', pad=b'x')),
+                    'renamed png': png(), 'renamed jpeg': jpeg(), 'renamed text': b'just words',
+                    'webp name on other data': riff(riff_chunk(b'VP8 ', b'not a picture'))})
+        for name, data in bad.items():
+            with self.subTest(name):
+                self.assertTrue(self.look(data))
+
+    def test_look_pictures_are_read_for_denied_words_and_size(self):
+        found = self.look(still(body=VP8 + b' ' + TERM.encode() + b' '))
+        self.assertTrue(any('denied term' in m for m in found))
+        self.assertFalse(any('--clean-media' in m or TERM in m for m in found))
+        found = S.media_messages('package/hall/big.webp', S.MEDIA_LIMIT + 1, lambda: self.fail('read a large file'),
+                                 self.mrules)
+        self.assertIn('over 5 MB', found[0])
 
     def test_failure_names_the_fix(self):
         msgs = S.media_messages(FOLDER + '/a b.jpg', 1, lambda: jpeg(extra=exif([])), self.mrules)
@@ -511,6 +574,24 @@ class GitGates(unittest.TestCase):
         code, out = self.scrub('--staged')
         self.assertEqual(code, 1)
         self.assertIn('elsewhere.jpg: picture or clip outside', out)
+
+    def test_staged_and_history_hold_the_look_folder_to_still_webp(self):
+        self.put('package/hall/part.webp', still())
+        good = self.commit('feat: a part of the look', 'package/hall/part.webp')
+        self.assertEqual(self.scrub('--history', f'{self.base}..{good}')[0], 0)
+        for rel, data in (('package/other/part.webp', still()), ('package/hall/exif.webp', still(tail=riff_chunk(b'EXIF', b'x'))),
+                          ('package/hall/word.webp', still(body=VP8 + b' ' + TERM.encode() + b' '))):
+            with self.subTest(rel):
+                self.put(rel, data)
+                self.git('add', rel)
+                code, out = self.scrub('--staged')
+                self.assertEqual(code, 1)
+                self.assertIn(rel, out)
+                bad = self.commit('test: a bad part', rel)
+                code, out = self.scrub('--history', f'{bad}~1..{bad}')
+                self.assertEqual(code, 1)
+                self.assertIn(rel, out)
+                self.git('reset', '-q', '--hard', good)
 
     def test_path_mode_reads_pictures_too(self):
         self.put(FOLDER + '/ok.jpg', jpeg())

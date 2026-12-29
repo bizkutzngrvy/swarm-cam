@@ -15,6 +15,7 @@ const defaults = {version:1, face:'Handheld', name:'Command center',view:'focus'
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const scene = el('scene');
 const pending = t => !!t.question || t.state === 'asks' || t.state === 'stuck';
+const lamp = waiting => waiting.every(t => CCPreviews.kind(t) === 'stuck') ? 'stuck' : '';      // orange only when nobody asks
 const unknown = 'Not reported';
 const preview = rows => CCPreviews.latest(CCPreviews.media(rows));
 const url = t => {
@@ -190,7 +191,7 @@ function labels(t) {
 function askLink(t) {
   const link=node('a','ask');
   link.href=url(t);
-  link.append(node('b','',CCPreviews.need(t,t.model||undefined)),
+  link.append(node('b',lamp([t]),CCPreviews.need(t,t.model||undefined)),
     node('span','',t.question?.text || t.doing || nameOf(t)),node('span','go','\u2197'));
   link.title='Open thread / '+nameOf(t);
   return link;
@@ -225,7 +226,8 @@ function focusScene() {
     b.dataset.key=name;
     b.setAttribute('aria-pressed',String(name===active));
     b.onclick=()=>{active=name;draw();};
-    if (group.some(pending)) b.append(node('span','dot','\u25cf'));
+    b.title=name;
+    if (group.some(pending)) b.append(node('span','dot '+lamp(group.filter(pending)),'\u25cf'));
     picker.append(b);
   }
   parts.push(picker);
@@ -278,7 +280,7 @@ function lanesScene() {
       link.append(node('strong','',t.project),...(watching && !t.feature ? [] : [node('span','features','Feature  '+(t.feature||unknown))]),node('span','features','Thread  '+nameOf(t)),
         node('span','credits',(byTool?'Model  ':'Platform  ')+(byTool?t.model||unknown:t.tool||unknown)));
       if (!sample) link.append(CCPreviews.ageLabel(t));
-      if (pending(t)) link.append(node('span','flag',t.old?CCPreviews.need(t,'It'):t.state==='stuck'?'Stuck':'Needs you'));
+      if (pending(t)) link.append(node('span','flag '+lamp([t]),t.old?CCPreviews.need(t,'It'):CCPreviews.kind(t)==='stuck'?'Stuck':'Needs you'));
       lane.append(link);
     }
     parts.push(lane);

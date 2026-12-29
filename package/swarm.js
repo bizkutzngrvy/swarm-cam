@@ -186,7 +186,7 @@ function alertBar() {
   const waits = t => { const s = t.question ? since(t, t.question.since ?? t.since) : kind(t) === 'stuck' ? stuckFor(t) : since(t, t.since); return s === null ? Infinity : s; };
   const l = threads.filter(t => ['asks', 'stuck'].includes(kind(t))).sort((a, b) => a.old - b.old || seen.has(alertKey(a)) - seen.has(alertKey(b)) || RANK[kind(a)] - RANK[kind(b)] || (waits(a) === waits(b) ? 0 : waits(a) - waits(b)));
   const t = l[0], box = $('alert'); box.hidden = !t; if (!t) { told = ''; put($('tell'), ''); return; }
-  const w = waits(t), key = alertKey(t), asks = kind(t) === 'asks'; box.classList.toggle('seen', seen.has(key)); box.dataset.id = t.id;
+  const w = waits(t), key = alertKey(t), asks = kind(t) === 'asks'; box.classList.toggle('seen', seen.has(key)); box.dataset.id = t.id; box.dataset.call = asks ? 'asks' : 'stuck';
   put($('a-more'), l.length > 1 ? '+' + (l.length - 1) + ' more' : ''); put($('a-word'), t.old ? 'Last known' : 'Needs you now'); put($('a-name'), t.name); put($('a-when'), (asks ? 'asked you' : t.old ? 'was stuck' : 'is stuck') + (w === Infinity ? '' : asks ? ' ' + ago(w) : ', ' + span(w))); put($('a-todo'), todo(t));
   $('answer-where').hidden = !asks || t.old;
   const o = t.question?.options || [], sig = JSON.stringify(o); if ($('a-options').dataset.sig !== sig) { $('a-options').dataset.sig = sig; $('a-options').replaceChildren(...o.map(x => el('span', 'opt', x))); }
@@ -255,13 +255,14 @@ let restHead = null, helpKey = '';
 function layout(l, d) {
   const n = l.length, tall = innerHeight, c = body.classList, set = (k, on) => c.toggle(k, !!on);
   const u = phone.matches ? 1 : Math.max(1, Math.min(innerWidth / 1920, 2)), css = document.documentElement.style; css.setProperty('--u', u.toFixed(3));      // a very wide window: everything grows with the type
-  if (phone.matches) { for (const k of ['tight', 'low', 'mid']) set(k, false); return; }
+  if (phone.matches) { for (const k of ['tight', 'slim']) set(k, false); return; }
   set('tight', n > tall / 125 || tall < 940);
-  const H = $('board').clientHeight, gap = c.contains('tight') ? 2 : 4, cap = Math.max(62, Math.min(tall * .0595, 130)), fit = k => ((H - (k ? 30 * u + 4 + k * (40 * u + 4) : 0)) / Math.max(1, n) - gap);
+  const z = Math.max(1, Math.min(innerWidth / 1440, innerHeight / 900, 2.6)), H = $('board').clientHeight - 4 * z, gap = c.contains('tight') ? 2 : 4, cap = Math.max(62, Math.min(tall * .0595, 130)), fit = k => ((H - (k ? 30 * u + 4 + k * (40 * u + 4) : 0)) / Math.max(1, n) - gap);
+  // one steel blade for each thread: never lower than its two lines of type, and that type grows with the window as hall.css does
   let k = Math.min(3, d.length);
-  while (k > 0 && fit(k) < 30) k--;
-  const type = Math.max(14, Math.min(innerWidth * .0086, 30)), row = Math.max(30, type * 1.45, Math.min(cap, fit(k)));      // the type grows with the window, so the lowest row does too
-  css.setProperty('--row', row + 'px'); const one = Math.max(38, type * 2.4); set('low', row < one && n); set('mid', row >= one && row < Math.max(56, type * 3.4));
+  while (k > 0 && fit(k) < 29 * z) k--;
+  const row = Math.max(29 * z, Math.min(cap, fit(k)));
+  css.setProperty('--row', row.toFixed(2) + 'px'); set('slim', row < 44 * z && n);
 }
 function extra(t) {      // spare room under the lists belongs to the helpers of the thread in view
   const box = $('extra'), l = t && view === 'live' && !phone.matches ? helping(t) : [], free = $('board').clientHeight - $('rows').offsetHeight - $('rest').offsetHeight - 10, u = Math.max(1, Math.min(innerWidth / 1920, 2)), ok = l.length && free >= 46 * u + l.length * 36 * u;
@@ -283,7 +284,7 @@ function panel() {
   const t = pick(), was = shown; $('back').hidden = !t; shown = t?.id ?? null; if (was !== shown) chosen = null;
   for (const m of [rows, rests]) for (const [id, r] of m) r.el.classList.toggle('active', id === shown);
   put($('p-name'), t ? t.name : 'No thread yet'); const f = $('follow'); f.hidden = !t; f.setAttribute('aria-pressed', String(pinned !== null)); put(f, pinned !== null ? 'Pinned' : hover !== null ? 'Preview' : 'Following newest'); hint(f, pinned !== null ? 'Press to follow the newest report again' : 'Press to keep this thread in view');
-  shot(t); detail(t); extra(t);
+  shot(t); detail(t); extra(t); scheduleGaze();
 }
 function shot(t) {
   const l = t ? ordered(t) : [], m = l.find(x => x.src === chosen) || l.at(-1) || null, at = l.indexOf(m), key = m ? t.id + ' ' + m.src : t ? 'none' : ''; large = m;
@@ -294,7 +295,7 @@ function shot(t) {
 }
 function detail(t) {
   const box = $('detail'); if (!t) { if (drawn) { drawn = ''; box.replaceChildren(); } return; }
-  const k = kind(t), s = since(t, t.since), wait = t.old ? null : since(t, t.question?.since ?? t.since) ?? (age(t) === null ? null : Math.max(0, age(t))), working = helping(t).length, key = JSON.stringify([t, k, feed?.stopped, seenWord(t), s === null ? null : span(s), wait === null ? null : span(wait)]); if (key === drawn) return; const same = box.dataset.id === t.id, at = box.scrollTop; drawn = key; box.dataset.id = t.id;
+  const k = kind(t), s = since(t, t.since), wait = t.old ? null : since(t, t.question?.since ?? t.since) ?? (age(t) === null ? null : Math.max(0, age(t))), working = helping(t).length, key = JSON.stringify([t, k, feed?.stopped, seenWord(t), s === null ? null : span(s), wait === null ? null : span(wait)]); if (key === drawn) return; const same = box.dataset.id === t.id, at = box.scrollTop; drawn = key; box.dataset.id = t.id; 
   const part = (title, ...kids) => el('section', '', null, el('h3', '', title), ...kids), out = [];
   const head = t.old ? 'Old report' : t.helpers === null ? 'Helpers unknown' : !working ? 'No helper at work' : unverified(t) ? many(working, 'helper') + ' in its last report' : many(working, 'helper') + (working === 1 ? ' is' : ' are') + ' working on this';
   const field = (label, value) => watching && !value ? null : el('span', '', null, el('small', '', label), el('b', '', value || 'Unreported'));
@@ -396,17 +397,22 @@ document.addEventListener('keydown', e => {
   const l = [...document.querySelectorAll('.row,.rest-row')].filter(x => x.offsetParent), to = l[l.indexOf(at) + d]; if (!to) return;
   e.preventDefault(); (to.querySelector('button.label') || to).focus(); to.scrollIntoView({block: 'nearest'});
 });
-// the glass leans toward the hand and the light follows it. A long pane only leans forward and back
-let lit = null;
-const calm = () => { lit?.classList.remove('tilting'); lit = null; };
-document.addEventListener('pointermove', e => {
-  if (still.matches || e.pointerType !== 'mouse') return calm();
-  const t = e.target.closest?.('.system,.row,.rest-row,#alert,.caption .btn,#tabs button'); if (lit !== t) calm(); if (!t) return; lit = t;
-  const b = t.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height, wide = Math.min(1, 220 / b.width), long = wide < .3, s = t.style;
-  t.classList.add('tilting'); s.setProperty('--mx', (x * 100).toFixed(1) + '%'); s.setProperty('--my', (y * 100).toFixed(1) + '%');
-  s.setProperty('--rx', ((.5 - y) * 14.4 * (long ? 1.35 : 1)).toFixed(2) + 'deg'); s.setProperty('--ry', long ? '0deg' : ((x - .5) * (14 * wide + 2.2) * 1.6).toFixed(2) + 'deg');
-}, {passive: true});
-document.documentElement.addEventListener('pointerleave', calm);
+// Change the physical pose when the active thread crosses a third of the visible rack.
+let gazeFrame = 0;
+function scheduleGaze() {
+  if (gazeFrame) return;
+  gazeFrame = requestAnimationFrame(() => {
+    gazeFrame = 0;
+    const row = $('board').querySelector('.active'), logo = $('logo').querySelector('img');
+    const rack = $('board').getBoundingClientRect();
+    const angle = !row || phone.matches || still.matches ? 0 :
+      Math.max(0, Math.min(2, Math.floor(3 * (row.getBoundingClientRect().top - rack.top) / Math.max(1, rack.height))));
+    const path = 'package/hall/bee' + angle + '.webp';
+    if (logo.getAttribute('src') !== path) logo.src = path;
+  });
+}
+$('board').addEventListener('scroll', scheduleGaze, {passive: true});
+still.addEventListener('change', scheduleGaze);
 let sized = 0; addEventListener('resize', () => { cancelAnimationFrame(sized); sized = requestAnimationFrame(() => { tiles = ''; render(); }); });
 document.fonts?.ready.then(() => render());
 setInterval(() => { if (feed && !busy()) render(); }, 15000);      // the words for the time go on between two feeds

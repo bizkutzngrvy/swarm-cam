@@ -105,7 +105,7 @@ function channel(name, tasks) {
   title.append(part('strong',name));
   if (owner.old && !ask) title.append(part('span','Last known','state'));
   else if (waitingRows.length > 1) title.append(part('span',CCPreviews.waits(waitingRows.filter(t=>!t.old).length,waitingRows.filter(t=>t.old).length),'state'));
-  else if (ask) title.append(part('span',ask.old ? CCPreviews.need(ask,ask.model||undefined) : ask.state === 'stuck' ? 'Blocked' : (ask.model ? ask.model + ' needs you' : 'Needs you'),'state'));
+  else if (ask) title.append(part('span',ask.old ? CCPreviews.need(ask,ask.model||undefined) : CCPreviews.kind(ask) === 'stuck' ? 'Blocked' : (ask.model ? ask.model + ' needs you' : 'Needs you'),'state'));
   else title.append(part('span',count(tasks.length,'thread'),'total'));
   const details = part('span',null,'facts');
   if (owner.feature) details.append(fact('Feature',owner.feature));
@@ -119,10 +119,13 @@ function channel(name, tasks) {
     for (const row of waitingRows) {
       const waiting=part('span','Decision / '+(row.title||'Untitled')+' / ');
       waiting.append(CCPreviews.ageLabel(row));
-      waiting.append(part('span',row.question?.text || row.doing || 'Open thread','decision-text'));
+      waiting.append(part('span',row.question?.text || row.doing || 'Open thread',CCPreviews.kind(row) === 'stuck' ? 'decision-text is-stuck' : 'decision-text'));
       details.append(waiting);
     }
   }
+  const now = waitingRows.filter(t=>!t.old);
+  link.classList.toggle('stuck',Boolean(ask) && (now.length ? now : waitingRows).every(t=>CCPreviews.kind(t) === 'stuck'));      // orange only when nobody asks
+  link.classList.toggle('calls',now.length > 0);      // lights the lamp over the case
   link.append(frame,title,details);
   link.title = (source ? 'Preview by ' : 'Report by ') + (owner.model || 'unreported model') +
     ' on ' + (owner.tool || 'unreported platform') + ' / ' + (owner.title || 'untitled thread') +

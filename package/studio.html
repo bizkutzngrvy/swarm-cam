@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; font-src data:; frame-src 'self' file:; script-src 'self' file:; style-src 'self' file:; media-src 'self' file:; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
 <title>Layout studio | Swarm Cam</title>
-<link rel="icon" href="bee.svg">
+<link rel="icon" href="hall/bee0.webp">
 <link rel="stylesheet" href="../type.css">
-<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="steel.css">
 <link rel="stylesheet" href="studio.css">
 <script defer src="reader/use-reader.js"></script>
 <script defer src="workspace.js"></script>
@@ -15,16 +15,16 @@
 <script defer src="studio.js"></script>
 </head>
 <body>
-<header>
-<a class="brand" id="home" href="../index.html"><img src="bee.svg" width="29" height="29" alt=""><img id="logotype" src="name.svg" alt="Swarm Cam"></a>
+<header class="top">
+<a class="brand" id="home" href="../index.html"><img class="bee" src="hall/bee0.webp" alt=""><b class="letters" aria-hidden="true"><i>S</i><i>W</i><i>A</i><i>R</i><i>M</i><i> </i><i>C</i><i>A</i><i>M</i></b><img id="logotype" src="name.svg" alt="Swarm Cam"></a>
 <span class="crumb">Layout studio</span>
-<nav aria-label="Report source"><a href="?sample" id="sample">Example</a><a id="mine" href="studio.html">My reports</a></nav>
+<nav class="bank" aria-label="Report source"><a href="?sample" id="sample">Example</a><a id="mine" href="studio.html">My reports</a></nav>
 <button class="primary" id="expand">Full screen</button>
 </header>
 <div id="detection" role="status"></div>
 <main>
 <section id="canvas" aria-label="Command center">
-<div class="bar"><h1 id="boardName">Command center</h1><span id="count"></span><select hidden id="group" aria-label="Group threads"><option value="model">By model</option><option value="tool">By platform</option></select><button id="motion">Pause previews</button></div>
+<div class="bar crown"><h1 id="boardName">Command center</h1><span id="count"></span><select hidden id="group" aria-label="Group threads"><option value="model">By model</option><option value="tool">By platform</option></select><button id="motion">Pause previews</button></div>
 <p id="problem" role="alert"></p>
 <div id="scene"><p>Loading reports...</p></div>
 </section>

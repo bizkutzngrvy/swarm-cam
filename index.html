@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; font-src data:; frame-src 'self' file:; script-src 'self' file:; style-src 'self' file:; media-src 'self' file:; img-src 'self' file: data:; base-uri 'none'; form-action 'none'">
 <title>Swarm Cam</title>
-<link rel="icon" href="package/bee.svg">
+<link rel="icon" href="package/hall/bee0.webp">
 <link rel="stylesheet" href="type.css">
-<link rel="stylesheet" href="package/glass.css">
+<link rel="stylesheet" href="package/hall-base.css">
 <link rel="stylesheet" href="package/swarm.css">
+<link rel="stylesheet" href="package/hall.css">
 <script defer src="package/reader/use-reader.js"></script>
 <script defer src="package/workspace.js"></script>
 <script defer src="package/previews.js"></script>
@@ -16,8 +17,9 @@
 <script defer src="package/bee.js"></script>
 </head>
 <body>
+<div class="hall" aria-hidden="true"></div>
 <div id="brand">
-<h1 id="logo"><img src="package/bee.svg" alt=""><img src="package/name.svg" alt=""><span>Swarm Cam</span></h1>
+<h1 id="logo"><img src="package/hall/bee0.webp" alt=""><span class="sr">Swarm Cam</span><b class="letters" aria-hidden="true"><i>S</i><i>W</i><i>A</i><i>R</i><i>M</i><i> </i><i>C</i><i>A</i><i>M</i></b></h1>
 <div id="tabs" role="group" aria-label="Which threads"><button id="tab-live" aria-pressed="true">Live <i id="n-live"></i></button><button id="tab-done" aria-pressed="false">Done <i id="n-done"></i></button></div>
 <p id="news" role="status"></p><nav id="access" aria-label="Workspace">
 <button type="button" id="next-update" hidden aria-describedby="progress">Next update</button>
@@ -29,7 +31,7 @@
 </div>
 <div id="notices"><div id="detection" role="status"></div>
 <section id="alert" aria-label="Needs you now" hidden>
-<svg class="a-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500 23 21.500H1z" fill="currentColor"/><path d="M12 9v6M12 17.200v2" stroke="#1a0f08" stroke-width="2.400"/></svg>
+<span class="bell" aria-hidden="true"></span>
 <div class="a-body"><span class="a-kicker"><span id="a-word">Needs you now</span> <b id="a-more"></b></span><span class="a-what"><b id="a-name"></b> <span id="a-when"></span></span><div class="a-do"><i>To do:</i> <span id="a-todo"></span> <span id="a-options"></span><small id="answer-where" hidden>Reply in the original app</small></div></div>
 <div class="a-go"><button class="btn go" id="a-go">Go to it</button><button class="btn" id="a-seen">Seen</button></div>
 </section></div>

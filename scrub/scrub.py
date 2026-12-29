@@ -16,6 +16,7 @@ Usage: python3 scrub/scrub.py [paths...]   (default: every file git tracks or wo
        python3 scrub/scrub.py --clean-media <files>   (strips hidden data from pictures and clips, in place)
 --history also fails when a scanned commit adds a path that .gitignore excludes.
 README media: only hero.webp, hero.png, wall.png, needs-you.png, stream-desk.png and social.png in media/. The animation is export-only.
+Parts of the app's own look: only still .webp pictures of 5 MB or less, directly in package/hall/.
 Other pictures and clips: only .jpg .jpeg .png .webm .mp4 of 5 MB or less, directly in package/sample/pictures/. The
 path, --staged and --history gates read them and fail on EXIF, GPS, XMP, IPTC, comments, PNG text or time chunks,
 video tags beyond a short technical list, chapters, or a rule hit in the raw bytes. Video needs ffprobe (part of
@@ -56,11 +57,12 @@ EMAIL_OK = re.compile(r'(@users\.noreply\.github\.com|^noreply@github\.com)$')  
 BINARY_SUFFIX = {'.png', '.jpg', '.jpeg', '.gif', '.mp3', '.mp4', '.wav', '.bundle', '.zip', '.pdf', '.webm',
                  '.webp', '.heic', '.avif', '.tif', '.tiff', '.bmp', '.mov', '.m4v', '.m4a', '.ogg'}
 MEDIA_DIR = 'package/sample/pictures'
+LOOK_DIR = 'package/hall'  # the app's own drawn parts: still .webp only, nothing below it
 README_MEDIA = {'media/hero.webp', 'media/hero.png', 'media/social.png', 'media/wall.png',
                 'media/needs-you.png', 'media/stream-desk.png'}
 MEDIA_TYPES = {'.jpg': 'jpeg', '.jpeg': 'jpeg', '.png': 'png', '.webm': 'webm', '.mp4': 'mp4'}
 MEDIA_LIMIT = 5 * 1024 * 1024  # bytes; the pull request check refuses any file over this size too
-PLACE_HINT = f'only .jpg .jpeg .png .webm .mp4 files of 5 MB or less, directly in {MEDIA_DIR}/'
+PLACE_HINT = f'only .jpg .jpeg .png .webm .mp4 files of 5 MB or less, directly in {MEDIA_DIR}/, or still .webp in {LOOK_DIR}/'
 FIX = {'clean': 'run python3 scrub/scrub.py --clean-media {name}',
        'raw': 'run python3 scrub/scrub.py --clean-media {name}; if it still fails, the match is in the picture '
               'data itself: export the file again',
@@ -202,6 +204,8 @@ def media_place(rel):
     """Why this repo path may not hold a binary file, or None when it may hold a picture or clip."""
     p = PurePosixPath(rel)
     if rel in README_MEDIA:
+        return None
+    if p.suffix == '.webp' and str(p.parent) == LOOK_DIR:
         return None
     if p.suffix.lower() not in MEDIA_TYPES:
         return f'binary file type {p.suffix.lower()} is not allowed (fails closed)'
@@ -607,26 +611,50 @@ def probe_problems(kind, data):
     return sorted(out)
 
 
+def webp_chunks(buf):
+    i = 0
+    while i < len(buf):
+        if i + 8 > len(buf):
+            raise ValueError
+        n = int.from_bytes(buf[i+4:i+8], 'little')
+        end = i + 8 + n
+        if end > len(buf) or (n % 2 and buf[end:end+1] != b'\0'):
+            raise ValueError
+        yield buf[i:i+4], buf[i+8:end]
+        i = end + n % 2
+
+
+def webp_still_problems(data):
+    # Accept only one still picture: an optional header that announces nothing but transparency, then the
+    # picture data. Reject metadata, color profiles, animation, unknown chunks, trailing bytes and nonzero padding.
+    bad = [('expected a still WebP with picture data only', 'export')]
+    if data[:4] != b'RIFF' or data[8:12] != b'WEBP' or int.from_bytes(data[4:8], 'little') != len(data)-8:
+        return bad
+    try:
+        items = list(webp_chunks(data[12:]))
+    except ValueError:
+        return bad
+    kinds = tuple(kind for kind, _ in items)
+    if kinds not in ((b'VP8 ',), (b'VP8L',), (b'VP8X', b'VP8 '), (b'VP8X', b'VP8L'), (b'VP8X', b'ALPH', b'VP8 ')):
+        return bad
+    header, picture = items[0][1], items[-1][1]
+    if kinds[0] == b'VP8X' and (len(header) != 10 or header[:4] not in (b'\0\0\0\0', b'\x10\0\0\0')):
+        return bad
+    if kinds[-1] == b'VP8 ' and picture[3:6] != b'\x9d\x01\x2a':
+        return bad
+    if kinds[-1] == b'VP8L' and picture[:1] != b'\x2f':
+        return bad
+    return []
+
+
 def webp_problems(data):
     # Accept only a looping animated WebP. Reject metadata, unknown chunks,
     # trailing bytes, nonzero padding and nested chunks other than image data.
-    def chunks(buf):
-        i = 0
-        while i < len(buf):
-            if i + 8 > len(buf):
-                raise ValueError
-            n = int.from_bytes(buf[i+4:i+8], 'little')
-            end = i + 8 + n
-            if end > len(buf) or (n % 2 and buf[end:end+1] != b'\0'):
-                raise ValueError
-            yield buf[i:i+4], buf[i+8:end]
-            i = end + n % 2
-
     bad = [('expected a looping WebP with image frames only', 'export')]
     if data[:4] != b'RIFF' or data[8:12] != b'WEBP' or int.from_bytes(data[4:8], 'little') != len(data)-8:
         return bad
     try:
-        items = chunks(data[12:])
+        items = webp_chunks(data[12:])
         kind, header = next(items)
         if kind != b'VP8X' or len(header) != 10 or header[:4] not in (b'\x02\0\0\0', b'\x12\0\0\0'):
             return bad
@@ -637,7 +665,7 @@ def webp_problems(data):
         for kind, frame in items:
             if kind != b'ANMF' or len(frame) < 24 or frame[15] & 0xfc:
                 return bad
-            payload = chunks(frame[16:])
+            payload = webp_chunks(frame[16:])
             codec, picture = next(payload)
             if codec == b'ALPH':
                 codec, picture = next(payload)
@@ -655,7 +683,7 @@ def webp_problems(data):
         return bad
 
 
-STRUCTURE = {'webp': webp_problems, 'jpeg': jpeg_problems, 'png': png_problems, 'mp4': mp4_problems, 'webm': webm_problems}
+STRUCTURE = {'webp': webp_problems, 'webp still': webp_still_problems, 'jpeg': jpeg_problems, 'png': png_problems, 'mp4': mp4_problems, 'webm': webm_problems}
 
 
 def media_content(kind, data, mrules):
@@ -677,8 +705,12 @@ def media_messages(rel, size, read, mrules):
     if size > MEDIA_LIMIT:
         found = [(f'file is over 5 MB ({size} bytes)', 'size')]
     else:
-        kind = 'webp' if rel == 'media/hero.webp' else MEDIA_TYPES[PurePosixPath(rel).suffix.lower()]
+        p = PurePosixPath(rel)
+        kind = ('webp' if rel == 'media/hero.webp' else 'webp still' if p.suffix == '.webp'
+                else MEDIA_TYPES[p.suffix.lower()])
         found = media_content(kind, read(), mrules)
+        if p.suffix == '.webp':  # --clean-media does not read .webp, so do not send anyone there
+            found = [(rule, 'export' if fix == 'raw' else fix) for rule, fix in found]
     return [f'{rule}; {FIX[fix].format(name=shlex.quote(rel))}' for rule, fix in found]
 
 

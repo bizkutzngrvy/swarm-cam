@@ -81,6 +81,24 @@
     const monitor = $('program').querySelector('canvas');
     monitor?.getContext('2d').drawImage(image, 0, 0, monitor.width, monitor.height);
   }
+  // The viewers' monitor has as many dots as it takes up on this screen, never more than were released.
+  function sharpen() {
+    const c = $('program').querySelector('canvas');
+    const item = live?.media;
+    if (!c || !item) return;
+    const {width, height} = item.canvas;
+    const w = Math.max(1, Math.min(width, Math.round(c.clientWidth * devicePixelRatio)));
+    const h = Math.max(1, Math.round(w * height / width));
+    if (c.width === w && c.height === h) return;
+    // A still is the released file itself. A clip keeps the frame it shows until the next one goes out.
+    const shown = item.movie ? new OffscreenCanvas(c.width, c.height) : item.node;
+    if (item.movie) shown.getContext('2d').drawImage(c, 0, 0);
+    c.width = w;
+    c.height = h;
+    monitor(shown);
+  }
+  new ResizeObserver(sharpen).observe($('program'));
+  addEventListener('resize', sharpen);
   function animate(item, version) {
     item.node.requestVideoFrameCallback(() => {
       if (!port || id !== version || !live) return;
@@ -368,10 +386,8 @@
     const {words, media:item} = snapshot;
     $('program').textContent = words;
     if (item) {
-      const thumb = document.createElement('canvas');
-      thumb.width = 160;
-      thumb.height = Math.max(1, Math.min(160, Math.round(thumb.width * item.canvas.height / item.canvas.width)));
-      $('program').prepend(thumb);
+      $('program').prepend(document.createElement('canvas'));
+      sharpen();
     }
     try {
       const image = snapshot.still || (item ? pixels(item) : null);
