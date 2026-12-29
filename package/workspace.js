@@ -160,7 +160,9 @@ window.CCWorkspace = (() => {
     }
     // A browser opens only a few connections to one place. So one page holds the line and passes the news to the others.
     const others = typeof BroadcastChannel === 'function' ? new BroadcastChannel('swarm-cam-line') : null;
-    if (others) others.onmessage = event => hear(typeof event.data === 'string' ? event.data : null);
+    function quiet() { if (!closed) { heard = -Infinity; poll(); } }
+    // A text is news, null a sign of life, false says that the line broke.
+    if (others) others.onmessage = event => event.data === false ? quiet() : hear(typeof event.data === 'string' ? event.data : null);
     let release = null;
     function open() {
       if (closed || line || typeof EventSource !== 'function') return;
@@ -171,8 +173,8 @@ window.CCWorkspace = (() => {
       line.addEventListener('still',()=>pass(null));
       line.onerror = () => {
         if (line?.readyState === 2) line = null;       // refused. Asked again later, below
-        heard = -Infinity;
-        poll();
+        quiet();
+        others?.postMessage(false);
       };
     }
     if (others && navigator.locks) {

@@ -94,6 +94,10 @@ test('a refused line is asked for again, and one page passes news to the others'
   const q = page(); q.follower = true; await tick();
   q.channel.onmessage({ data: JSON.stringify(feed(1, 7)) });
   assert.equal(q.last()[0], 'T7');
+  q.polls[0].good(feed(1, 7)); await tick();
+  const n = q.polls.length;
+  q.channel.onmessage({ data: false });
+  assert.equal(q.polls.length, n + 1, 'a broken line makes the others ask at once');
 });
 
 test('news that is not whole changes nothing', async () => {
