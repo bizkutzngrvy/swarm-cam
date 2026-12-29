@@ -96,6 +96,7 @@ export class Feed {
         dirty = false;
         const from = performance.now();
         try { await this.refresh(); } catch { /* the next round tries again */ }
+        if (ended) break;
         // Many busy agents must not keep the computer busy: rest four times as long as the reading took.
         const rest = Math.max(REST, 4 * (performance.now() - from));
         await new Promise(done => { free = done; wait = setTimeout(done, rest); wait.unref(); });

@@ -150,6 +150,7 @@ window.CCWorkspace = (() => {
       const other = number && counted && raw.run !== number.run;
       // Asked for before the last news came, an answer cannot tell which start of Swarm Cam is newer.
       if (counted && past.has(raw.run) || other && began < took) return;
+      if (counted && same(raw) && raw.rev < number.rev) return;      // older than the page: no proof that Swarm Cam is still there
       const back = alive();
       const old = number && counted && !other && raw.rev <= number.rev;
       if (!old) {
@@ -166,7 +167,7 @@ window.CCWorkspace = (() => {
       if (closed) return;
       let raw, next;
       try { raw = JSON.parse(text); next = raw.threads ? clean(raw) : null; } catch { return; }
-      if (past.has(raw.run)) return;
+      if (past.has(raw.run) || same(raw) && raw.rev < number.rev) return;
       if (next ? number && !same(raw) : !same(raw) || raw.rev > number.rev) { heard = -Infinity; poll(true); return; }
       heard = performance.now();
       if (next) take(raw,next,heard);

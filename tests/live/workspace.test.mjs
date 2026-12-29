@@ -160,3 +160,24 @@ test('news that is not whole changes nothing', async () => {
   p.lines[0].onmessage({ data: '{"live":true' }); p.lines[0].onmessage({ data: '{}' });
   assert.equal(p.shown.length, n);
 });
+
+test('late news from before the last update does not bring a stopped board back', async () => {
+  const p = page({ follower: true });
+  await tick();
+  p.polls[0].good(feed(4, 8));
+  await tick();
+  p.wait(8000);
+  p.beat();
+  p.polls[1].bad();
+  await tick();
+  p.wait(1000);
+  p.timers[0]();
+  p.polls[2].bad();
+  await tick();
+  assert.equal(p.last()[2], true);
+  p.channel.onmessage({ data: JSON.stringify({ run: 4, rev: 7 }) });
+  p.channel.onmessage({ data: JSON.stringify(feed(4, 7)) });
+  assert.equal(p.last()[2], true, 'an older sign of life proves nothing');
+  p.channel.onmessage({ data: JSON.stringify({ run: 4, rev: 8 }) });
+  assert.deepEqual(p.last(), ['T8', 'asks', false]);
+});
