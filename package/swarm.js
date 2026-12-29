@@ -35,7 +35,7 @@ function clean(t) {
   const q = t.question && typeof t.question === 'object' && txt(t.question.text, 300);
   const seen = typeof t.seen_at === 'string' ? Date.parse(t.seen_at) / 1000 : NaN;
   const words = (v, max, len) => list(v, max, w => txt(w, len));
-  const out = {id, old: watching && t.old === true, project: t.project?.length <= 80 && typeof t.project === 'string' ? t.project : null, type: txt(t.project_type, 48), stack: txt(t.stack, 80), feature: txt(t.feature, 120), title: txt(t.title, 160),
+  const out = {id, old: watching && t.old === true, readAt: num(t.read_at), project: t.project?.length <= 80 && typeof t.project === 'string' ? t.project : null, type: txt(t.project_type, 48), stack: txt(t.stack, 80), feature: txt(t.feature, 120), title: txt(t.title, 160),
     tool: toolName(t.tool), model: modelName(t.model), state: STATES.includes(t.state) ? t.state : 'unknown', said: txt(t.said, 300), doing: txt(t.doing, 200),
     seen: Number.isFinite(seen) ? seen : null, sec: num(t.seen_sec), since: num(t.since_min), areas: words(t.areas, 20, 80), next: words(t.next, 10, 120),
     question: q ? {text: q, options: words(t.question.options, 10, 80) || [], since: num(t.question.since_min)} : null,
@@ -53,6 +53,8 @@ const late = t => age(t) !== null && age(t) >= STALL;
 const unverified = t => t.old || age(t) === null || age(t) < -90 || late(t);
 const seenWord = t => { const a = age(t); return a === null ? 'time not known' : a < -90 ? 'time not right' : ago(Math.max(0, a)); };
 const since = (t, min) => min === null || min < 0 ? null : min * 60 + (t.seen !== null ? Math.max(0, age(t)) : 0);      // minutes counted when the report was written
+// An old "was stuck" is a length of time, not a time ago: it ends at the last good reading.
+const stuckFor = t => t.old && t.readAt !== null && t.since !== null && t.since >= 0 && t.seen !== null ? t.since * 60 + Math.max(0, t.readAt / 1000 - t.seen) : since(t, t.since);
 const kind = t => t.question || t.state === 'asks' ? 'asks' : t.state === 'stuck' ? 'stuck' : t.state === 'working' ? late(t) ? 'stall' : unverified(t) ? 'unknown' : 'works' : t.state;
 const WORD = {asks: 'Asks you', stuck: 'Stuck', stall: 'Working', works: 'Working', done: 'Done', unknown: 'Unknown'};
 // after Swarm Cam stopped, the last thing known
@@ -181,14 +183,14 @@ function systems(work) {      // one tile for each tool that the reports name. B
 const alertKey = t => t.id + ' ' + kind(t) + ' ' + (t.question?.text || '');
 let told = '';
 function alertBar() {
-  const waits = t => { const s = since(t, t.question ? t.question.since ?? t.since : t.since); return s === null ? Infinity : s; };
+  const waits = t => { const s = t.question ? since(t, t.question.since ?? t.since) : kind(t) === 'stuck' ? stuckFor(t) : since(t, t.since); return s === null ? Infinity : s; };
   const l = threads.filter(t => ['asks', 'stuck'].includes(kind(t))).sort((a, b) => a.old - b.old || seen.has(alertKey(a)) - seen.has(alertKey(b)) || RANK[kind(a)] - RANK[kind(b)] || (waits(a) === waits(b) ? 0 : waits(a) - waits(b)));
   const t = l[0], box = $('alert'); box.hidden = !t; if (!t) { told = ''; put($('tell'), ''); return; }
   const w = waits(t), key = alertKey(t), asks = kind(t) === 'asks'; box.classList.toggle('seen', seen.has(key)); box.dataset.id = t.id;
   put($('a-more'), l.length > 1 ? '+' + (l.length - 1) + ' more' : ''); put($('a-word'), t.old ? 'Last known' : 'Needs you now'); put($('a-name'), t.name); put($('a-when'), (asks ? 'asked you' : t.old ? 'was stuck' : 'is stuck') + (w === Infinity ? '' : asks ? ' ' + ago(w) : ', ' + span(w))); put($('a-todo'), todo(t));
   $('answer-where').hidden = !asks || t.old;
   const o = t.question?.options || [], sig = JSON.stringify(o); if ($('a-options').dataset.sig !== sig) { $('a-options').dataset.sig = sig; $('a-options').replaceChildren(...o.map(x => el('span', 'opt', x))); }
-  hint($('a-seen'), 'Quiets the alert. Answer in the original conversation.');
+  hint($('a-seen'), t.old ? 'Quiets the alert.' : 'Quiets the alert. Answer in the original conversation.');
   $('a-seen').hidden = seen.has(key);
   const say = t.old ? 'Last known' : 'Needs you now'; if (box.getAttribute('aria-label') !== say) box.setAttribute('aria-label', say);
   if (told !== key + t.old) { told = key + t.old; put($('tell'), (t.old ? 'Last known: ' : 'Needs you now. ') + t.name + '. ' + todo(t)); }

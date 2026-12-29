@@ -56,10 +56,10 @@ window.CCWorkspace = (() => {
   function start(options) {
     if (!live) return CCReader.start(options);
     const status = document.getElementById('detection');
-    let data, failures = 0, manual = [], notes = [], stopped = false, closed = false, request, lastMessage;
-    // With Swarm Cam gone no file can be read. The status line says so once, so the file names add nothing.
-    const unread = /^(?:board\/agents\.js: |Cannot read manual reports)/;
-    const tell = () => options.onproblem?.(stopped ? notes.filter(n=>!unread.test(n)) : notes);
+    let data, failures = 0, manual = [], notes = [], apart = [], stopped = false, closed = false, request, lastMessage;
+    let readAt = null;           // when the live feed was last heard well. failures tells of the latest tries
+    // With Swarm Cam gone no file can be read. The status line says so once, so notes on the whole board add nothing.
+    const tell = () => options.onproblem?.(stopped ? apart : notes);
     document.body.classList.add('watching');
     let said = false;
     function publish() {
@@ -91,11 +91,12 @@ window.CCWorkspace = (() => {
           status.append(links);
         }
       }
-      const gone = stopped && notes.some(n=>unread.test(n)), last = t=>({...t,old:true,helpers:null,
+      // What waited, stopped or ended is still the last thing known. Who works now is not.
+      const last = (t,at)=>({...t,old:true,read_at:at,helpers:null,
         ...(t.question || ['asks','stuck','done'].includes(t.state) ? {} : {state:'unknown',since_min:null})});
-      const threads = (data?.threads || []).map(t=>stopped ?
-        // What waited, stopped or ended is still the last thing known. Who works now is not.
-        last(t) : t).concat(gone ? manual.map(last) : manual);
+      // Each thread is as old as its own source says: the live feed, or its board file.
+      const threads = (data?.threads || []).map(t=>stopped ? last(t,readAt) : t)
+        .concat(manual.map(([t,read])=>read && !read.ok ? last(t,read.at) : t));
       status.dataset.state = stopped ? 'stopped' : !data ? 'looking' :
         data.sources.some(s=>s.state==='error') ? 'error' : !data.threads.length ? 'empty' : 'found';
       document.body.classList.toggle('no-sessions',!threads.length);
@@ -105,9 +106,9 @@ window.CCWorkspace = (() => {
     publish();
     // Keep the manual frame sandboxed. Its failure never clears the live feed.
     const board = CCReader.start({source:'board',refresh:3,
-      onproblem(list) { notes = list; tell(); if (stopped) publish(); },
+      onproblem(list,rest) { notes = list; apart = rest || list; tell(); },
       onfeed(feed) {
-        manual = feed.threads.map(t=>({...t,id:'manual/'+t.id}));
+        manual = feed.threads.map((t,i)=>[{...t,id:'manual/'+t.id},feed.reads?.[i]]);
         publish();
       }
     });
@@ -147,6 +148,7 @@ window.CCWorkspace = (() => {
     const past = new Set();      // the starts of Swarm Cam that are over. Nothing late from them counts
     function alive() {
       failures = 0;
+      readAt = Date.now();
       if (!stopped) return false;
       stopped = false;
       board.reconnect();

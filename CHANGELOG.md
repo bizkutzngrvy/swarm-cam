@@ -10,6 +10,7 @@
 - Stream desk: **Clear now** and **Take a break** stay in reach while you scroll, and **Show on air** is never cut off.
 - The threads page and the studio build again only what changed. The keyboard keeps its place, clips play on, and a list or menu you opened stays put.
 - Who waits for you now and who waited before a stop are counted apart.
+- A report is marked old when its own source cannot be read, one file at a time, and an old "was stuck" time no longer grows.
 - A small project picture that failed to load comes back by itself, and two threads that show the same file keep their own names.
 
 ## 0.1.1 (2026-12-22)

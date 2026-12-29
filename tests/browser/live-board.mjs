@@ -269,6 +269,77 @@ try {
   await extra.waitForSelector('#detection[data-state=looking]');
   await extra.waitForSelector('#detection[data-state=stopped]',{timeout:9000});
   assert.ok(calls>=before+3,'wait for three startup failures');
+  // Each source is current only if it was read: the live feed and each board file have their own record.
+  const down = {live:false,manifest:false,file:false};
+  const told = (id,project,tool,more={}) => ({id,project,tool,title:id,state:'asks',question:{text:id+'?'},seen_at:new Date().toISOString(),...more});
+  let answer = feed([told('oak','Oak','Codex'),told('ash','Ash','Claude Code'),told('elm','Elm','Codex')],1,2);
+  let report = told('manual','Oak','Other');
+  const sources = async () => {
+    const ctx = await browser.newContext({reducedMotion:'reduce',viewport:{width:1440,height:900}});
+    await ctx.addInitScript(()=>{window.EventSource=undefined;});      // asking only, so a failed answer is a failed answer
+    const script = (route,fail,body) => route.fulfill({status:fail?503:200,contentType:'text/javascript',body:fail?'':body});
+    await ctx.route('**/live/feed.json',r=>down.live?r.fulfill({status:503}):r.fulfill({json:answer}));
+    await ctx.route('**/board/agents.js*',r=>script(r,down.manifest,'CC.agents(["extra.js"]);'));
+    await ctx.route('**/board/extra.js*',r=>script(r,down.file,'CC.thread('+JSON.stringify(report)+');'));
+    ctx.on('weberror',e=>errors.push(e.error().message));
+    return ctx;
+  };
+  const table = await sources();
+  const surfaces = await Promise.all(['index','package/projects','package/studio','package/overview'].map(async path => {
+    const p = await table.newPage();
+    await p.goto(base+path+'.html?live');
+    return p;
+  }));
+  const look = () => Promise.all([
+    surfaces[0].evaluate(()=>[document.title.match(/^\((\d+)\)/)?.[1]||'0',document.querySelector('#counts [data-go=asks]').textContent,
+      document.getElementById('a-seen').title,document.getElementById('news').textContent.includes('agents.js')]),
+    surfaces[1].evaluate(()=>document.getElementById('needs').textContent),
+    surfaces[2].evaluate(()=>document.getElementById('count').textContent.split('   /   ').slice(2).join(' / ')),
+    surfaces[3].evaluate(()=>[document.getElementById('urgent').textContent,
+      [...document.querySelectorAll('.channel')].find(a=>a.querySelector('.caption strong').textContent==='Oak')?.querySelector('.caption .state')?.textContent]),
+  ]);
+  const full = 'Quiets the alert. Answer in the original conversation.';
+  const wrong = [];
+  for (const [state,set,board,needs,waits,urgent,oak] of [
+    ['Healthy',{},['4','4 ask you',full,false],'Needs me (4)','4 waiting','Needs me (3)','2 waiting'],
+    ['Only board/extra.js fails',{file:true},['3','3 ask you / 1 asked you',full,false],'Needs me (3) / before (1)','3 waiting / 1 waited','Needs me (3)','1 waiting / 1 waited'],
+    ['Manual restored, live/feed.json fails',{file:false,live:true},['1','1 asks you / 3 asked you',full,false],'Needs me (1) / before (3)','1 waiting / 3 waited','Needs me (1) / before (2)','1 waiting / 1 waited'],
+    ['board/agents.js also fails',{manifest:true},['0','4 asked you','Quiets the alert.',false],'Needed me (4)','4 waited','Needed me (3)','2 waited'],
+    ['Only live restored',{live:false},['3','3 ask you / 1 asked you',full,true],'Needs me (3) / before (1)','3 waiting / 1 waited','Needs me (3)','1 waiting / 1 waited'],
+    ['Both restored',{manifest:false},['4','4 ask you',full,false],'Needs me (4)','4 waiting','Needs me (3)','2 waiting'],
+  ]) {
+    Object.assign(down,set);
+    const want = JSON.stringify([board,needs,waits,[urgent,oak]]);
+    for (let i=0; i<24 && JSON.stringify(await look())!==want; i++) await surfaces[0].waitForTimeout(500);
+    await surfaces[0].waitForTimeout(3500);      // and it stays so after the next readings
+    const seen = JSON.stringify(await look()), ok = seen===want;
+    console.log((ok?'ok    ':'WRONG ')+state+(ok?' '+seen:'\n      expected '+want+'\n      observed '+seen));
+    if (!ok) wrong.push(state);
+  }
+  await table.close();
+  // The time of an old "was stuck" stands at the last good reading, for either source.
+  for (const source of ['live','file']) {
+    Object.assign(down,{live:false,manifest:false,file:false});
+    const stuck = told('stuck','Oak',source==='live'?'Codex':'Other',{state:'stuck',question:null,since_min:40});
+    answer = feed(source==='live'?[stuck]:[],0,source==='live'?1:0);
+    report = source==='live' ? {id:'idle',project:'Ash',state:'done'} : stuck;
+    const ctx = await sources(), p = await ctx.newPage();
+    await p.clock.install();
+    await p.goto(base+'index.html?live');
+    await p.waitForSelector('#alert:not([hidden])');
+    down[source] = true;
+    const words = () => p.evaluate(()=>[...['a-word','a-when'].map(id=>document.getElementById(id).textContent),document.getElementById('a-seen').title]);
+    await p.waitForSelector('.row.old',{timeout:15000}).catch(()=>{});
+    const first = await words();
+    await p.clock.fastForward(125000);
+    await p.waitForTimeout(500);
+    const later = await words(), want = JSON.stringify(['Last known','was stuck, 40 min','Quiets the alert.']);
+    const ok = JSON.stringify(first)===want && JSON.stringify(later)===want;
+    console.log((ok?'ok    ':'WRONG ')+'stuck, '+source+' source lost: '+JSON.stringify(first)+' then, 125 s on, '+JSON.stringify(later));
+    if (!ok) wrong.push('stuck '+source);
+    await ctx.close();
+  }
+  assert.deepEqual(wrong,[],'each source is current only if it was read');
   assert.deepEqual(errors,[]);
   console.log('PASS looking, empty, partial, both, manual, stopped, recovery, tool error, strict fields, wall, threads, studio, 60 rows');
 } finally {await browser.close();server.close();}
