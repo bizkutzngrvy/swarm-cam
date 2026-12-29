@@ -5,8 +5,11 @@
        source: 'board' or 'sample',
        refresh: seconds between two readings of the board (from settings.js),
        onfeed: function (feed) {},       // { sample, loop_sec, threads, events } cleaned; board: every reading
-       onproblem: function (notes) {}    // short notes for the pop-out only, never for the overlay; comes before onfeed
+       onproblem: function (notes, apart) {}  // short notes for the pop-out only, never for the overlay; comes before onfeed
      });
+   A board feed also has reads: [{ at, ok }], one for each thread in the same order: when its file was last read well
+   (milliseconds) and whether the latest try worked. It is kept here, so a board file cannot set it.
+   apart is the notes without those that only say that the board as a whole could not be read.
    It returns { stop() }. */
 (function () {
   'use strict';
@@ -120,7 +123,20 @@
     var local = source === 'board' && location.protocol === 'http:' && ['127.0.0.1','localhost'].includes(location.hostname);
     var good = new Map(), stopped = false, going = false, started = false, timer = null;
 
-    function problem(notes) { if (o.onproblem) o.onproblem(notes); }
+    function problem(notes, apart) { if (o.onproblem) o.onproblem(notes, apart || notes); }
+    /* The last good report of each file, with its record. */
+    function board(notes) {
+      var ids = new Set(), threads = [], reads = [];
+      good.forEach(function (g, file) {
+        if (ids.has(g.thread.id)) { notes.push('board/' + file + ': the id ' + g.thread.id + ' is used twice, so it is left out'); return; }
+        ids.add(g.thread.id);
+        threads.push(g.thread);
+        reads.push({ at: g.at, ok: g.ok });
+      });
+      return { sample: false, loop_sec: 60, threads: threads, events: [], reads: reads };
+    }
+    /* Nothing could be read, so no file is current until it is read again. */
+    function lost() { good.forEach(function (g) { g.ok = false; }); }
 
     function off(note) {
       stop();
@@ -155,10 +171,16 @@
         if (started || stopped || frame !== next) return;
         if (!local) return off('The board reader did not start, so the board is off.');
         // Nothing has been read yet, so say the board is off now. Keep trying.
-        problem([read ? 'Cannot read manual reports. Trying again.' : 'The board reader did not start, so the board is off. Trying again.']);
-        if (!read && !told && o.onfeed) {
-          told = true;
-          o.onfeed({ sample: false, loop_sec: 60, threads: [], events: [], off: true });
+        if (read) {
+          problem(['Cannot read manual reports. Trying again.'], []);
+          lost();
+          if (o.onfeed) o.onfeed(board([]));
+        } else {
+          problem(['The board reader did not start, so the board is off. Trying again.']);
+          if (!told && o.onfeed) {
+            told = true;
+            o.onfeed({ sample: false, loop_sec: 60, threads: [], events: [], off: true });
+          }
         }
         if (!stopped) connect();
       }, 5000);
@@ -167,7 +189,7 @@
 
     function listen(e) {
       if (stopped || !going || (!started && e.data && e.data.cc !== 'started') || e.source !== frame.contentWindow || !e.data || typeof e.data !== 'object') return;
-      var m = e.data, notes = [], out = null;
+      var m = e.data, notes = [], out = null, whole = null;
       if (m.cc === 'started') { started = true; clearTimeout(timer); return; }
       if (source === 'sample' && m.cc === 'sample') {
         out = feed(m.feed, true);
@@ -175,28 +197,27 @@
       } else if (source === 'board' && m.cc === 'board') {
         failures = Array.isArray(m.agents) ? 0 : failures + 1;
         if (!failures) read = true;
-        if (!Array.isArray(m.agents)) notes.push('board/agents.js: ' + (text(m.error, 120) || 'could not be read'));
-        var listed = new Set(), threads = [], ids = new Set();
+        if (!Array.isArray(m.agents)) { notes.push(whole = 'board/agents.js: ' + (text(m.error, 120) || 'could not be read')); lost(); }
+        var listed = new Set();
         (Array.isArray(m.files) ? m.files : []).slice(0, 100).forEach(function (x) {
           var file = text(x && x.file, 80);
           if (!file) return;
           listed.add(file);
           var r = x.thread === null || x.thread === undefined ? [null, null] : check(x.thread, false);
-          if (r[0]) good.set(file, r[0]);
-          else notes.push('board/' + file + ': ' + (r[1] || text(x.error, 120) || 'not a thread') + (good.has(file) ? ', showing its last good report' : ''));
+          if (r[0]) good.set(file, { thread: r[0], at: Date.now(), ok: true });
+          else {
+            if (good.has(file)) good.get(file).ok = false;
+            notes.push('board/' + file + ': ' + (r[1] || text(x.error, 120) || 'not a thread') + (good.has(file) ? ', showing its last good report' : ''));
+          }
         });
-        good.forEach(function (t, file) {
-          if (!listed.has(file) && Array.isArray(m.agents)) { good.delete(file); return; }
-          if (ids.has(t.id)) { notes.push('board/' + file + ': the id ' + t.id + ' is used twice, so it is left out'); return; }
-          ids.add(t.id);
-          threads.push(t);
-        });
+        if (Array.isArray(m.agents)) good.forEach(function (g, file) { if (!listed.has(file)) good.delete(file); });
+        out = board(notes);
         if (m.skipped) notes.push('board/agents.js: ' + m.skipped + ' name(s) left out. A file name is lower case letters, numbers and dashes, ending in .js');
-        out = { sample: false, loop_sec: 60, threads: threads, events: [] };
       } else if (m.cc === 'problem') {
         notes.push(text(m.error, 120) || 'The reader had a problem');
+        if (source === 'board' && read) { lost(); out = board(notes); }
       }
-      problem(notes);
+      problem(notes, notes.filter(function (n) { return n !== whole; }));
       if (out && o.onfeed) o.onfeed(out);
       if (local && failures >= 2) connect();
     }

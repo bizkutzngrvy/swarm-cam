@@ -20,12 +20,13 @@ function page({ stream = true, follower = false, share = true } = {}) {
     navigator: { locks: { request: async (_, f) => { if (p.follower) return; await f(); } } },
     setInterval: f => { p.beat = f; return 1; }, clearInterval() {}, clearTimeout() {}, setTimeout: (f, ms) => { if (ms === 1000) p.timers.push(f); return 1; },
     fetch: () => new Promise((good, bad) => p.polls.push({ good: x => good({ ok: true, json: async () => x }), bad: () => bad(Error('no')) })),
-    CCReader: { start: () => ({ stop() {}, reconnect() { p.reconnects++; } }), clean: { liveThread: x => x } },
+    CCReader: { start: o => { p.manual = o; return { stop() {}, reconnect() { p.reconnects++; } }; }, clean: { liveThread: x => x } },
   };
   if (stream) world.EventSource = EventSource;
   world.window = world;
   vm.runInNewContext(CODE, world);
-  p.run = world.CCWorkspace.start({ onfeed: f => p.shown.push([f.threads[0]?.title ?? null, f.threads[0]?.state ?? null, f.stopped]) });
+  p.feeds = [];
+  p.run = world.CCWorkspace.start({ onfeed: f => p.feeds.push(f) && p.shown.push([f.threads[0]?.title ?? null, f.threads[0]?.state ?? null, f.stopped]) });
   p.say = x => p.lines.at(-1).onmessage({ data: JSON.stringify(x) });
   p.last = () => p.shown.at(-1);
   p.wait = ms => { p.at += ms; };
@@ -180,4 +181,19 @@ test('late news from before the last update does not bring a stopped board back'
   assert.equal(p.last()[2], true, 'an older sign of life proves nothing');
   p.channel.onmessage({ data: JSON.stringify({ run: 4, rev: 8 }) });
   assert.deepEqual(p.last(), ['T8', 'asks', false]);
+});
+
+test('each thread is old by its own source only, whatever the notes say', async () => {
+  const p = page({ stream: false });
+  const out = () => JSON.parse(JSON.stringify(p.feeds.at(-1).threads.map(t => [t.id, t.old === true, t.read_at ?? null])));
+  const read = ok => p.manual.onfeed({ threads: [{ id: 'm', state: 'asks' }], reads: [{ at: 7, ok }] });
+  p.polls[0].good(feed(1, 1)); await tick();
+  read(false);
+  assert.deepEqual(out(), [['auto/a', false, null], ['manual/m', true, 7]]);
+  p.manual.onproblem(['board/agents.js: could not be read'], []);
+  read(true);
+  assert.deepEqual(out(), [['auto/a', false, null], ['manual/m', false, null]]);
+  p.wait(8000); p.beat(); p.polls[1].bad(); await tick(); p.timers.at(-1)(); p.polls[2].bad(); await tick();
+  assert.deepEqual(out().map(t => t[1]), [true, false]);
+  assert.ok(out()[0][2] > 0, 'with the time of the last good answer');
 });

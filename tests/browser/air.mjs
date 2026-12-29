@@ -282,6 +282,15 @@ try {
       await p.setViewportSize({width,height:844});
       assert.ok(await fits(p),'horizontal overflow at '+width);
     }
+    // The bar that stays in reach never covers what the keyboard is on.
+    await desk.bringToFront();
+    for (const key of ['Tab','Shift+Tab']) for (let i=0;i<45;i++) {
+      await desk.keyboard.press(key);
+      assert.equal(await desk.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>{
+        const e=document.activeElement,r=e.getBoundingClientRect(),bar=document.querySelector('.bar');
+        done(e!==document.body&&!bar.contains(e)&&r.height>0&&r.top<bar.getBoundingClientRect().bottom&&bar.getBoundingClientRect().top<=0?e.id||e.tagName:'');
+      }))),'','the bar covers the control in focus at '+width);
+    }
     if (width===390) {
       await screenshot(desk,'desk-phone');
       await screenshot(air,'audience-phone');

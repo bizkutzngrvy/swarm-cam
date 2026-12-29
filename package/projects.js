@@ -28,15 +28,12 @@ const description = t => [identity(t),origin(t),age(t)].join('   /   ');
 const {media, latest: newestPreview} = CCPreviews;
 function age(t) {
   if (sample) return 'Example report';
-  if (t.old) return 'Old report';
   if (!t.seen_at) return 'Update time unknown';
-  const seconds = Math.floor((Date.now() - Date.parse(t.seen_at)) / 1000);
-  if (seconds < 0) return 'Check timestamp';
-  if (seconds < 60) return 'Updated ' + seconds + 's ago';
-  return (seconds >= 300 ? 'Stale / ' : 'Updated ') + Math.floor(seconds / 60) + ' min ago';
+  return CCPreviews.elapsed(CCPreviews.from(t),t.old ? 'old' : CCPreviews.kind(t));
 }
 let reports = [], events = [], original = [], step = 0, project = '', thread = '', only = false;
-let selectedFile = '', signature = '';
+const fileKey = a => a ? JSON.stringify([a.owner.id,a.src,a.id]) : '';      // two threads may show the same file
+let selectedFile = '', signature = '', revealed = null;
 const incoming = new URLSearchParams(location.search);
 let requested = incoming.get('pick'), initial = true;
 only = incoming.get('needs') === '1';
@@ -47,7 +44,7 @@ reduced.onchange = () => {
 };
 const isVideo = a => /\.(webm|mp4)$/i.test(a.src);
 function showPreview(files) {
-  const slide = files.find(a => a.src === selectedFile) || newestPreview(files);
+  const slide = files.find(a => fileKey(a) === selectedFile) || newestPreview(files);
   const box = el('image');
   if (slide?.src !== box.dataset.source || !slide) {
     box.replaceChildren();
@@ -82,16 +79,18 @@ function showPreview(files) {
       CCPreviews.load(item,slide.src);
     }
   }
-  el('gallery').replaceChildren();
-  files.forEach((a, i) => {
+  const shown = box.querySelector('img,video,canvas'), words = slide?.label || project;
+  if (shown?.tagName === 'IMG') shown.alt = words; else shown?.setAttribute('aria-label',words);
+  CCPreviews.swap(el('gallery'),files.map((a, i) => {
     const b = node(files.length > 1 ? 'button' : 'div');
     b.append(node('strong', a.label || 'Preview ' + (i + 1)), node('small',
       'Thread ' + (a.owner.title || 'not reported')),node('small',origin(a.owner)));
-    if (files.length === 1) { el('gallery').append(b); return; }
+    if (files.length === 1) return b;
+    b.dataset.key = fileKey(a);
     b.setAttribute('aria-pressed', String(a === slide));
-    b.onclick = () => { selectedFile = a.src; showPreview(files); el('gallery').children[i].focus(); };
-    el('gallery').append(b);
-  });
+    b.onclick = () => { selectedFile = fileKey(a); draw(); el('gallery').querySelector('[aria-pressed=true]')?.focus(); };
+    return b;
+  }));
 }
 function draw() {
   const term = el('search').value.toLowerCase().trim();
@@ -107,18 +106,18 @@ function draw() {
   }
   el('all').setAttribute('aria-pressed', String(!only));
   el('needs').setAttribute('aria-pressed', String(only));
-  const pending = matching.filter(needs).length;
-  el('needs').classList.toggle('pending', pending > 0);
-  el('needs').textContent = 'Needs me (' + pending + ')';
+  const pending = matching.filter(needs), before = pending.filter(t => t.old).length;
+  el('needs').classList.toggle('pending', pending.length > 0);
+  el('needs').textContent = CCPreviews.mine(pending.length - before,before);
   el('count').textContent = groups.size + (groups.size === 1 ? ' project' : ' projects');
   const sum = [...groups.values()].flat().length;
   el('total').textContent = sum + (sum === 1 ? ' thread' : ' threads');
   el('library').hidden = !groups.size;
   document.body.classList.toggle('empty', !reports.length && !sample);
   if (!groups.has(project)) project = groups.keys().next().value || '';
-  el('list').replaceChildren();
+  const cards = [];
   for (const [key, group] of groups) {
-    const b = node('button');
+    const b = node('button'); b.dataset.key = key;
     const files = media(reports.filter(t => t.project === key));
     const still = files.find(a => !isVideo(a)) || newestPreview(files);
     if (still) {
@@ -127,26 +126,27 @@ function draw() {
         pic.preload='metadata'; pic.muted=true; pic.playsInline=true;
         pic.setAttribute('aria-hidden','true');
       } else pic.alt='';
-      pic.onerror=()=>pic.replaceWith(node('span', [...key][0].toUpperCase(), 'empty-pic'));
-      CCPreviews.load(pic,still.src); b.append(pic);
+      CCPreviews.loadWithRetry(pic,still.src,node('span', [...key][0].toUpperCase(), 'empty-pic'),()=>{}); b.append(pic);
     } else b.append(node('span', [...key][0].toUpperCase(), 'empty-pic'));
-    const left = node('span'), blocked = group.filter(needs).length;
-    left.append(node('strong', key), node('small', blocked ? blocked + ' waiting' :
-      group.length + (group.length === 1 ? ' thread' : ' threads'), blocked ? 'waiting' : ''));
+    const left = node('span'), blocked = group.filter(needs), was = blocked.filter(t => t.old).length;
+    left.append(node('strong', key), node('small', blocked.length ? CCPreviews.waits(blocked.length - was,was) :
+      group.length + (group.length === 1 ? ' thread' : ' threads'), blocked.length ? 'waiting' : ''));
     b.append(left); b.setAttribute('aria-pressed', String(key === project));
     b.onclick = () => {
       project = key; thread = selectedFile = ''; draw();
       el('list').querySelector('[aria-pressed=true]').focus({preventScroll:true});
     };
-    el('list').append(b);
+    cards.push(b);
   }
+  CCPreviews.swap(el('list'),cards);
   const selected = el('list').querySelector('[aria-pressed=true]');
-  if (selected && el('list').scrollHeight > el('list').clientHeight) {
+  const moved = revealed !== project; revealed = project;      // an update never pulls back a list that the person scrolled
+  if (moved && selected && el('list').scrollHeight > el('list').clientHeight) {
     const box = el('list');
     const dy = selected.getBoundingClientRect().top - box.getBoundingClientRect().top;
     if (dy < 0 || dy + selected.clientHeight > box.clientHeight) box.scrollTop += dy;
   }
-  if (selected && el('list').scrollWidth > el('list').clientWidth) {
+  if (moved && selected && el('list').scrollWidth > el('list').clientWidth) {
     el('list').scrollLeft = selected.offsetLeft - el('list').firstElementChild.offsetLeft;
   }
   el('prevProject').disabled = !selected?.previousElementSibling;
@@ -175,25 +175,24 @@ function draw() {
   el('stack').textContent = [t.project_type, t.stack].filter(Boolean).join(' / ');
   // Prefer the selected thread. A decision with no media may use another
   // thread's project preview. Each file retains the reporter's attribution.
-  if (!previews.some(a => a.src === selectedFile)) {
+  if (!previews.some(a => fileKey(a) === selectedFile)) {
     const own = media([t]);
     const filtered = media(rows);
-    selectedFile = (newestPreview(own) || newestPreview(filtered) || newestPreview(previews))?.src || '';
+    selectedFile = fileKey(newestPreview(own) || newestPreview(filtered) || newestPreview(previews));
   }
   showPreview(previews);
   const helpers = t.helpers?.length;
   el('question').classList.toggle('waiting', needs(t));
-  el('question').replaceChildren(node('span', needs(t) && t.model ? t.model + ' needs you' : t.old ? 'Old' : states[t.state], 'kicker'),
+  el('question').replaceChildren(node('span', needs(t) ? CCPreviews.need(t,t.model||undefined) : t.old && t.state !== 'done' ? 'Old' : states[t.state], 'kicker'),
     node('p',latest(t)),node('small', description(t)));
   el('threads').textContent = 'Threads (' + rows.length + ')';
   el('sources').textContent = helpers ? helpers + (helpers === 1 ? ' helper' : ' helpers') : '';
-  el('tasks').replaceChildren();
-  for (const row of rows) {
+  CCPreviews.swap(el('tasks'),rows.map(row => {
     const b = node('button'), head = node('span', '', 'meta');
-    b.setAttribute('aria-pressed',String(row === t));
+    b.dataset.key = row.id; b.setAttribute('aria-pressed',String(row === t));
     const feature = node('span');
     if (row.feature) feature.append(node('span','Feature','key'),node('span',row.feature));
-    head.append(feature,node('b',row.old ? 'Old' : states[row.state],row.state));
+    head.append(feature,node('b',row.old ? needs(row) ? CCPreviews.need(row,'It') : row.state === 'done' ? 'Done' : 'Old' : states[row.state],row.state));
     const title = node('span',null,'thread');
     title.append(node('span','Thread','key'),node('strong',row.title || 'not reported'));
     b.append(head,title,node('small',origin(row),'by'),node('small',latest(row)));
@@ -202,8 +201,8 @@ function draw() {
       thread = row.id; selectedFile = ''; draw();
       el('tasks').querySelector('[aria-pressed=true]').focus({preventScroll:true});
     };
-    el('tasks').append(b);
-  }
+    return b;
+  }));
 }
 function resetFilters() {
   only = false;
@@ -218,13 +217,14 @@ function update(rows) {
   for (const [id,key] of [['model','model'],['platform','tool']]) {
     const menu = el(id + 's');
     const last = initial ? incoming.get(id) : menu.value;
-    menu.replaceChildren(new Option('All ' + id + 's',''));
-    for (const m of [...new Set(rows.map(t=>t[key]).filter(Boolean))].sort()) menu.add(new Option(m,m));
+    const names = [...new Set(rows.map(t=>t[key]).filter(Boolean))].sort();
+    // An open menu stays open while reports come in.
+    if (JSON.stringify([...menu.options].slice(1).map(o => o.value)) !== JSON.stringify(names)) menu.replaceChildren(new Option('All ' + id + 's',''),...names.map(m => new Option(m,m)));
     menu.value = last && reports.some(t => t[key] === last) ? last : '';
   }
   if (rows.length || !watching) initial = false;
   draw();
-  if (restore) el(restore).querySelector('button[aria-pressed=true]')?.focus({preventScroll:true});
+  if (restore && !el(restore).contains(document.activeElement)) el(restore).querySelector('button[aria-pressed=true]')?.focus({preventScroll:true});
 }
 const currentProject = () => el('list').querySelector('[aria-pressed=true]');
 el('prevProject').onclick = () => currentProject()?.previousElementSibling?.click();
@@ -261,7 +261,7 @@ el('next').onclick = () => {
     const t = reports.find(x => x.id === event.thread);
     Object.assign(t,event.set); project = t.project;
     el('summary').textContent = 'Update ' + step + ' of ' + events.length + ' / ' + project;
-    thread = t.id; selectedFile = event.set.makes?.at(-1)?.src || '';
+    thread = t.id; selectedFile = fileKey(media([t]).findLast(a => a.src === event.set.makes?.at(-1)?.src));
   }
   only = false;
   el('platforms').value = el('models').value = el('search').value = '';
