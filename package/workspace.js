@@ -106,28 +106,85 @@ window.CCWorkspace = (() => {
     async function poll() {
       if (request || closed) return;
       request = new AbortController();
+      const began = performance.now();
       // Let the first scan finish even if it takes longer than a poll.
       const timer = setTimeout(()=>request.abort(),!data && !failures ? 8500 : 2800);
       try {
         const response = await fetch('/live/feed.json',{cache:'no-store',redirect:'error',
           credentials:'omit',mode:'same-origin',signal:request.signal});
         if (!response.ok) throw Error();
-        data = clean(await response.json());
-        if (stopped) board.reconnect();
-        failures = 0;
-        stopped = false;
+        const raw = await response.json();
+        take(raw,clean(raw),began);
       } catch {
-        failures++;
-        stopped = Boolean(data) || failures >= 3;
+        // The open line spoke while this was under way, so Swarm Cam is there.
+        if (heard <= began && !closed) {
+          failures++;
+          stopped = failures >= (data ? 2 : 3);
+          if (failures === 1) again = setTimeout(poll,1000);
+          publish();
+        }
       } finally {
         clearTimeout(timer);
         request = null;
       }
-      publish();
     }
+
+    // ---- the open line. News comes down it at once. While it is silent, the page asks every 3 seconds.
+    const QUIET = 7000;
+    let heard = -Infinity, number = null, took = -Infinity, line = null, again = null, retry = 0;
+    function alive() {
+      failures = 0;
+      if (!stopped) return false;
+      stopped = false;
+      board.reconnect();
+      return true;
+    }
+    /** Shows a feed unless it is older than what is on the page. `began`: when it was asked for. */
+    function take(raw,next,began) {
+      const back = alive();
+      const known = number && Number.isSafeInteger(raw.rev);
+      // Another run began to count anew. An answer from before the last news cannot tell which run is newer.
+      const old = known && (raw.run === number.run ? raw.rev <= number.rev : began < took);
+      if (!old) {
+        data = next;
+        number = Number.isSafeInteger(raw.rev) ? {run:raw.run,rev:raw.rev} : null;
+        took = performance.now();
+      }
+      if (!old || back) publish();
+    }
+    function hear(text) {
+      if (closed) return;
+      heard = performance.now();
+      if (text === null) { if (alive()) publish(); return; }
+      try { const raw = JSON.parse(text); take(raw,clean(raw),performance.now()); } catch { /* the next one may be whole */ }
+    }
+    // A browser opens only a few connections to one place. So one page holds the line and passes the news to the others.
+    const others = typeof BroadcastChannel === 'function' ? new BroadcastChannel('swarm-cam-line') : null;
+    if (others) others.onmessage = event => hear(typeof event.data === 'string' ? event.data : null);
+    let release = null;
+    function open() {
+      if (closed || line || typeof EventSource !== 'function') return;
+      retry = performance.now();
+      line = new EventSource('/live/events');
+      const pass = text => { hear(text); others?.postMessage(text); };
+      line.onmessage = event => pass(event.data);
+      line.addEventListener('still',()=>pass(null));
+      line.onerror = () => {
+        if (line?.readyState === 2) line = null;       // refused. Asked again later, below
+        heard = -Infinity;
+        poll();
+      };
+    }
+    if (others && navigator.locks) {
+      navigator.locks.request('swarm-cam-line',()=>closed ? null : new Promise(done=>{ release = done; open(); })).catch(open);
+    } else open();
+    const holds = () => release || !others || !navigator.locks;
     poll();
-    const loop = setInterval(poll,3000);
-    return {stop() {closed=true; clearInterval(loop); request?.abort(); board.stop();}};
+    const loop = setInterval(()=>{
+      if (performance.now()-heard > QUIET) poll();
+      if (!line && holds() && performance.now()-retry > 15000) open();
+    },3000);
+    return {stop() {closed=true; clearInterval(loop); clearTimeout(again); request?.abort(); line?.close(); others?.close(); release?.(); board.stop();}};
   }
   return {live,local,mine,start};
 })();

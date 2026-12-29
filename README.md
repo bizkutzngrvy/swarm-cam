@@ -60,7 +60,7 @@ Swarm Cam reads session files owned by other companies that can change without n
 
 - **Nothing shows up:** Check the status line at the top of the board. Swarm Cam shows sessions active in the last 24 hours. Start a turn in Claude Code or Codex, wait three seconds, or add `--check` after the start line for a plain-word report.
 - **A wrong picture shows up:** Swarm Cam shows pictures an agent made while working. Ask the agent to save a new preview in the project folder and give it up to a minute. Never capture the main board on stream; use **Stream desk** so you approve every picture first.
-- **The page says it stopped:** The Swarm Cam window was closed or your computer slept. Run the start line (or double-click the launcher) again, then refresh the tab.
+- **The page says it stopped:** The Swarm Cam window was closed or your computer slept. Run the start line (or double-click the launcher) again. The open tab reconnects by itself.
 - **Another app is using the same slot:** Swarm Cam moves to the next free local number by itself. To pick one yourself, add `--port 4848` after the start line.
 - **Want to stop or remove it:** Press `Ctrl+C` in the Swarm Cam window (or close it). If your AI started it, there is no window: tell your AI "Stop Swarm Cam". Once it is stopped, nothing is left running. Full removal steps are in the [first-time guide](docs/start.md#stop-start-again-update-or-remove-it).
 

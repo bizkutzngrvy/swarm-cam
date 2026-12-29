@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { Line } from './line.mjs';
 import { openPlain } from './tail.mjs';
 
 const HOST = '127.0.0.1';
@@ -54,6 +55,7 @@ export function range(header, size) {
 
 export function createServer({ root, feed, version }) {
   root = fs.realpathSync.native(root);
+  const line = new Line(feed);
   const frame = `/frame/${crypto.randomBytes(16).toString('hex')}`;
   const server = http.createServer((req, res) => {
     answer(req, res).catch(() => { if (!res.headersSent) say(res, 500, 'Something went wrong. Reload the page to try again.'); else res.destroy(); });
@@ -90,6 +92,11 @@ export function createServer({ root, feed, version }) {
     if (live) {
       res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
       if (pathname === '/live/feed.json') return send(req, res, 'json', await feed.json());
+      if (pathname === '/live/events') {
+        if (req.method === 'HEAD') { res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end(); }
+        if (!line.add(res)) return say(res, 503, 'Enough pages are open. This one asks every few seconds instead.');
+        return;
+      }
       if (pathname === '/live/hello.json') return send(req, res, 'json', JSON.stringify({ app: 'swarm-cam', version }));
       const name = PICTURE.exec(pathname)?.[1];
       const found = name && feed.pictures.open(name);

@@ -190,6 +190,16 @@ export class Claude {
     this.sessions = new Map();
   }
 
+  /** Where a change can be seen the moment it happens. */
+  places() {
+    return [
+      { dir: this.records.root, deep: true, wanted: n => n.endsWith('.jsonl'), folders: () => [...this.records.folders(), ...this.helperFolders()] },
+      { dir: path.join(this.folder, 'sessions'), deep: false, wanted: n => /^\d+\.json$/.test(n) },
+    ];
+  }
+  helperFolders() { return [...new Set([...this.sessions.values()].flatMap(s => [...s.helpers.keys()].map(f => path.dirname(f))))]; }
+  touch(file) { this.records.touch(file); }
+
   /** The programs that are open now, by session. */
   notes(now) {
     const out = new Map(), dir = path.join(this.folder, 'sessions');

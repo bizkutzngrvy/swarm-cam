@@ -10,6 +10,12 @@ export class Records {
     Object.assign(this, { root, depth, wanted, dirs: new Map(), files: new Map(), full: -Infinity });
   }
 
+  /** The folders known so far, the one that changed last first. */
+  folders() { return [...this.dirs].sort((a, b) => b[1].mtime - a[1].mtime).map(d => d[0]).filter(d => d !== this.root); }
+
+  /** This file changed just now: look at it in the next reading, however old it was. */
+  touch(file) { this.files.delete(file); }
+
   /** Throws when the root itself cannot be read. Returns [{ file, st }], newest first. */
   recent(now, since) {
     fs.readdirSync(this.root);

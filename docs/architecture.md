@@ -11,7 +11,7 @@ In version 0.1.1, Swarm Cam supports two local data paths side by side:
 
 | View | Local page | Input |
 | --- | --- | --- |
-| Live board | `http://127.0.0.1:4747/index.html?live` | `GET /live/feed.json` every 3 seconds, plus manual reports in `package/board/` when present. |
+| Live board | `http://127.0.0.1:4747/index.html?live` | Changes sent down one open line (`GET /live/events`) the moment a session file moves, with `GET /live/feed.json` every 3 seconds as the fallback, plus manual reports in `package/board/` when present. |
 | Example board | `index.html` (opened directly as a file) | Bundled [example feed](../package/sample/feed.js) with eight fictional projects. **Next update** steps through ten changes in memory. |
 | Manual board | `index.html?mine` | Manual reports in `package/board/` only, refreshed every 3 seconds. |
 | Project overview | `overview.html` / `package/overview.html` | Grid of project previews for the selected source. |
@@ -30,6 +30,8 @@ Running `npx --yes --allow-remote=root https://github.com/bizkutzngrvy/swarm-cam
   - `at`: current UTC ISO timestamp
   - `sources`: array of `{ tool, state, found, shown, note }` where `state` is `ok`, `none`, or `error` and `note` is a plain-word explanation. Each tool reader fails independently without taking down the board.
   - `threads`: array matching the fields in [package/CONTRACT.md](../package/CONTRACT.md) (`id`, `project`, `project_type`, `stack`, `feature`, `title`, `tool`, `model`, `state`, `said`, `doing`, `seen_at`, `since_min`, `helpers`, `question`, `makes`, `areas`, `next`). Unknown values are `null`. `said` is always `null` in live mode.
+  - `run`, `rev`: the start of this server and the number of the update. A page never shows a lower number over a higher one.
+- **Live line:** `GET /live/events` sends the same feed as server-sent events, behind the same checks. It holds at most 16 pages, keeps one picture waiting for a slow page, and gives a sign of life every 3 seconds. One tab per browser holds the line and passes the news to the others. File watching only gives hints: a full reading every 3 seconds, while a page is open, finds what a hint missed. Steps that follow each other faster than a reading may show only as their last state.
 - **Scope and freshness:** Reads Claude Code and Codex sessions from the last 24 hours, capped at the newest 60. Sub-agents appear as `helpers` under their parent thread rather than separate rows.
 - **States:**
   - `working`: a turn is running and the session file moved within the last 20 minutes.

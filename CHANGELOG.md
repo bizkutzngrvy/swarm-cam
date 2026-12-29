@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The board shows a change as soon as an agent writes it, no longer up to three seconds later. Asking every three seconds stays as the fallback.
+- An older answer no longer covers newer news, and one missed answer no longer marks the board as stopped.
+
 ## 0.1.1 (2026-12-22)
 
 - A very long run of slashes, or a long chain of words like `pass_pass-`, no longer holds up the board.
